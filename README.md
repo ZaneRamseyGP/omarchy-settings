@@ -15,7 +15,7 @@ Start in a terminal inside an up-to-date Omarchy session. Use your regular accou
 **1. Install build dependencies** if you don't already have them.
 
 ```sh
-sudo pacman -S --needed git curl xdg-terminal-exec base-devel cmake qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-wayland python
+sudo pacman -S --needed git curl xdg-terminal-exec base-devel cmake qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-imageformats qt6-wayland python
 ```
 
 **2. Download and build the app.** The executable is called `omaset`.
@@ -52,7 +52,11 @@ In **Appearance**, select a miniature desktop or press **Ctrl+←** or **Ctrl+�
 
 In **Windows**, hover over a corner or opacity option or focus it with **Tab**. The three miniature workspaces show the effect over your wallpaper. Click or press **Enter** to apply it. Narrow windows use dropdowns to save space.
 
-[Appearance gallery](docs/appearance.png) · [Workspace layouts in a light theme](docs/windows.png)
+Choose **Overview → Motion** or **Windows → Motion** to switch profiles. **Liquid** adds glass panels, responsive toggles and refracting sliders. **Drift** slides pages into place. **Quiet** uses short fades. **Original** restores your existing desktop transitions and turns off the extra effects in Settings. **Accessibility → Reduce motion** takes priority over all four profiles.
+
+When the Control Center motion layer is installed, both apps share one profile. Settings asks before reloading Hyprland. Liquid can enable two-pass blur across the desktop. Without the layer, profiles affect only Settings. Glass samples the wallpaper and never captures other windows. Software rendering uses static highlights.
+
+[Motion profiles with Control Center](docs/motion.png) · [Appearance gallery](docs/appearance.png) · [Workspace layouts in a light theme](docs/windows.png)
 
 ## Store
 
@@ -78,7 +82,7 @@ Opening a community section fetches its directory and visible thumbnails. The di
 | Overview | Wi-Fi, Bluetooth, Focus, microphone, brightness, sound and shortcuts | — |
 | Appearance | Theme and wallpaper previews, monospace font, text size, icon pack | Native theme and background tools |
 | Bar & dock | Bar visibility, edges, backgrounds, clock format, dock behavior | Plugins |
-| Windows | Layout, gaps, opacity, corners, animations | Hyprland appearance file |
+| Windows | Layout, gaps, opacity, corners, motion profiles, animations | Hyprland appearance file |
 | Notifications | Do not disturb | History and reminders |
 | Network | Wi-Fi radio and connection details | Join a network, NetworkManager profiles, DNS, speed test |
 | Bluetooth & printers | Bluetooth power, connected devices, printer status | Pairing and print queues |

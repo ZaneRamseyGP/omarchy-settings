@@ -63,11 +63,25 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     connect(&m_roundingProcess, &QProcess::errorOccurred, this, [this] { m_roundingTimeout.stop(); });
     connect(&m_roundingProcess, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
         m_roundingTimeout.stop();
-        const auto value = QJsonDocument::fromJson(m_roundingProcess.readAllStandardOutput()).object().value("int");
-        if (code == 0 && status == QProcess::NormalExit && value.isDouble() && value.toInt(-1) >= 0
-            && value.toInt() != m_radius) {
-            m_radius = value.toInt();
-            emit changed();
+        const auto output = m_roundingProcess.readAllStandardOutput();
+        if (code == 0 && status == QProcess::NormalExit) {
+            // Hyprland separates batch answers with blank lines. Read both
+            // preferences together on reload, preserving any missing values.
+            int radius = m_radius;
+            bool reduce = m_reduceMotion;
+            const auto chunks = QString::fromUtf8(output).split(QRegularExpression(R"(\n\s*\n)"));
+            for (const auto &chunk : chunks) {
+                const auto obj = QJsonDocument::fromJson(chunk.toUtf8()).object();
+                if (obj["option"] == "animations:enabled" && obj["bool"].isBool())
+                    reduce = !obj["bool"].toBool();
+                else if (obj["int"].toInt(-1) >= 0)
+                    radius = obj["int"].toInt();
+            }
+            if (radius != m_radius || reduce != m_reduceMotion) {
+                m_radius = radius;
+                m_reduceMotion = reduce;
+                emit changed();
+            }
         }
         if (m_roundingAgain) {
             m_roundingAgain = false;
@@ -126,7 +140,7 @@ void Theme::refreshRounding() {
         m_roundingAgain = true;
         return;
     }
-    m_roundingProcess.start(m_hyprctl, {"-j", "getoption", "decoration:rounding"});
+    m_roundingProcess.start(m_hyprctl, {"-j", "--batch", "getoption decoration:rounding ; getoption animations:enabled"});
     m_roundingTimeout.start();
 }
 

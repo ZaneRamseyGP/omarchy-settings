@@ -12,7 +12,8 @@ class Cli(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        self.environment = dict(os.environ, HOME=tmp.name, PATH=tmp.name, OMARCHY_PATH=tmp.name)
+        self.environment = dict(os.environ, HOME=tmp.name, PATH=tmp.name, OMARCHY_PATH=tmp.name,
+                                XDG_STATE_HOME=str(self.home / "state"))
         for key in ["DISPLAY", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"]:
             self.environment.pop(key, None)
         script = self.home / "omarchy"
@@ -38,6 +39,40 @@ esac
         for name in pages:
             self.assertTrue(self.call("show",name)["groups"])
         self.assertEqual(self.call("show","appearance")["appearance"]["cards"][0]["id"],"midnight")
+
+    def motion_row(self):
+        return next(row for group in self.call("show", "windows")["groups"]
+                    for row in group["rows"] if row["id"] == "motionProfile")
+
+    def test_local_motion(self):
+        self.assertEqual(self.motion_row()["value"], "liquid")
+        for profile in ("drift", "quiet", "original", "liquid"):
+            self.call("set", "windows", "motionProfile", profile)
+            self.assertEqual(self.motion_row()["value"], profile)
+        self.call("set", "windows", "motionProfile", "invalid", success=False)
+        self.assertFalse((self.home / "state/omarchy/control-center/motion").exists())
+
+    def test_control_center_motion(self):
+        module = self.home / ".config/omarchy/plugins/zaneramseygp.control/motion.lua"
+        module.parent.mkdir(parents=True)
+        module.touch()
+        config = self.home / ".config/hypr/hyprland.lua"
+        config.parent.mkdir(parents=True)
+        config.write_text('dofile("' + str(module) + '")')
+        path = self.home / "state/omarchy/control-center/motion"
+        path.parent.mkdir(parents=True)
+        path.write_text("drift\n")
+        self.assertEqual(self.motion_row()["value"], "drift")
+        self.call("set", "windows", "motionProfile", "quiet", success=False)
+        self.assertEqual(path.read_text(), "drift\n")
+        command = self.home / "hyprctl"
+        command.write_text('#!/bin/sh\n[ "$1" = reload ] && echo ok\n')
+        command.chmod(0o700)
+        self.call("set", "windows", "motionProfile", "quiet", "--confirm")
+        self.assertEqual(path.read_text(), "quiet\n")
+        command.write_text('#!/bin/sh\necho failed\n')
+        self.call("set", "windows", "motionProfile", "liquid", "--confirm", success=False)
+        self.assertEqual(path.read_text(), "quiet\n")
 
     def test_theme_preview(self):
         theme = self.home / "themes/midnight"

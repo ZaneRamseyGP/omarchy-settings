@@ -1,6 +1,7 @@
 #include "settings.h"
 #include "theme.h"
 #include "input.h"
+#include "motion.h"
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -226,6 +227,8 @@ void windows(Page &p) {
              {tr("Opaque"),tr("Transparent"),tr("Glassy")});
     p.toggle("gaps", tr("Window gaps"), {}, state(!flag("hypr/window-no-gaps.lua")),
              oma("hyprland toggle window-no-gaps"), {}, true);
+    p.group(tr("Motion"));
+    Motion::read().addTo(p);
     p.toggle("animations", tr("Animations"), tr("Includes blur and shadows"),
              state(!run({"omarchy-hyprland-animations-off"}).ok()), oma("toggle animations"));
     p.group(tr("Advanced"));

@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Concurrent Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Concurrent Test ShaderTools)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
@@ -20,6 +20,10 @@ target_include_directories(omaset_core PUBLIC src)
 target_link_libraries(omaset_core PUBLIC
   Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Concurrent)
 target_compile_options(omaset_core PUBLIC -Wall -Wextra)
+
+qt6_add_shaders(omaset_core glass_shaders
+  PREFIX "/" BASE "src" GLSL "100 es,120,150,330" NOHLSL NOMSL
+  FILES src/glass.frag src/drop.frag src/refraction.frag)
 
 add_executable(omaset src/main.cpp src/resources.qrc)
 target_link_libraries(omaset PRIVATE omaset_core)

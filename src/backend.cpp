@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "motion.h"
 
 #include <QDir>
 #include <QFutureWatcher>
@@ -34,6 +35,8 @@ void Backend::watch() {
     auto base = currentDir() + "/../";
     QStringList paths{currentDir(),currentDir()+"/theme.name",shellPath(),QFileInfo(shellPath()).path(),
                       QFileInfo(shellPath()).path()+"/shell.toml",base+"indicators",base+"toggles",base+"toggles/hypr"};
+    if (!m_motionPath.isEmpty())
+        paths << m_motionPath << QFileInfo(m_motionPath).absolutePath();
     if (m_current == "appearance") {
         const auto config = QDir::homePath()+"/.config/omarchy/";
         paths << config+"themes" << config+"backgrounds" << currentDir()+"/theme/backgrounds";
@@ -113,19 +116,21 @@ void Backend::refresh() {
     const int generation = ++m_generation;
     m_loading = true;
     emit loadingChanged();
-    struct Snapshot { Page page; int size; QString wallpaper; };
+    struct Snapshot { Page page; int size; QString wallpaper; Motion motion; };
     background<Snapshot>(this, [id=m_current,loader=m_loader] {
         auto page = loader(id);
         auto wallpaper = page.appearance.value("image").toString();
-        return Snapshot{page,baseSize(),wallpaper.isEmpty() ? wallpaperUrl() : wallpaper};
+        return Snapshot{page,baseSize(),wallpaper.isEmpty() ? wallpaperUrl() : wallpaper,Motion::read()};
     }, [this,generation](Snapshot loaded) {
         if (generation != m_generation)
             return;
         const bool changed = loaded.page.data() != m_page.data() || loaded.size != m_size ||
-                             loaded.wallpaper != m_wallpaper;
+                             loaded.wallpaper != m_wallpaper || loaded.motion.profile != m_profile;
         m_page = loaded.page;
         m_size = loaded.size;
         m_wallpaper = loaded.wallpaper;
+        m_profile = loaded.motion.profile;
+        m_motionPath = loaded.motion.path;
         m_loading = false;
         watch();
         if (changed)

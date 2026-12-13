@@ -13,6 +13,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int textSize READ textSize NOTIFY pageChanged)
+    Q_PROPERTY(QString motionProfile READ motionProfile NOTIFY pageChanged)
     Q_PROPERTY(QString wallpaper READ wallpaper NOTIFY pageChanged)
     Q_PROPERTY(QString logo READ logo CONSTANT)
     Q_PROPERTY(Store *store READ store CONSTANT)
@@ -23,6 +24,7 @@ public:
     QVariantMap page() const { return m_page.data(); }
     QVariantList menus() const { return m_menus; }
     QString current() const { return m_current; }
+    QString motionProfile() const { return m_profile; }
     QString wallpaper() const { return m_wallpaper; }
     QString logo() const;
     Store *store() { return &m_store; }
@@ -50,7 +52,7 @@ private:
     Store m_store;
     Page m_page;
     QVariantList m_menus;
-    QString m_current, m_wallpaper;
+    QString m_current, m_wallpaper, m_motionPath, m_profile;
     int m_size = 12, m_generation = 0;
     bool m_busy = false, m_loading = false;
     QFileSystemWatcher m_files;

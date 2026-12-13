@@ -19,6 +19,7 @@ class Theme : public QObject {
     Q_PROPERTY(QColor foreground READ foreground NOTIFY changed)
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(bool light READ light NOTIFY changed)
+    Q_PROPERTY(bool reduceMotion READ reduceMotion NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
 
 public:
@@ -34,6 +35,7 @@ public:
     QColor foreground() const { return color("foreground"); }
     QVariantMap colors() const;
     bool light() const { return m_light; }
+    bool reduceMotion() const { return m_reduceMotion; }
     int radius() const { return m_radius; }
 
     struct Palette {
@@ -52,7 +54,7 @@ private:
 
     QString m_directory;
     QHash<QString, QColor> m_colors;
-    bool m_light = false;
+    bool m_light = false, m_reduceMotion = false;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
     QString m_hyprctl;

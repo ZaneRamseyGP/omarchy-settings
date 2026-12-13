@@ -1,5 +1,7 @@
 <RCC>
     <qresource prefix="/">
+        <file>GlassPane.qml</file>
+        <file>MotionPicker.qml</file>
         <file>Glyph.qml</file>
         <file>WheelScroll.qml</file>
         <file>glyphs.js</file>

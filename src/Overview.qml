@@ -72,7 +72,7 @@ Column {
                 side: 44
                 name: tile.symbol
                 active: tile.active
-                border.color: toggle.visualFocus || toggle.hovered ? panel.app.accent : panel.app.edge
+                trigger: toggle
                 opacity: enabled ? 1 : 0.65
             }
         }
@@ -147,27 +147,19 @@ Column {
             width: parent.width-12
             app: panel.app
             row: control.row
+            muted: control.muted
             enabled: !!control.row
             onVisualFocusChanged: if (visualFocus) panel.app.reveal(slider)
         }
     }
 
-    Rectangle {
+    GlassPane {
+        objectName: "overviewGlass"
+        app: panel.app
         width: parent.width
         height: controls.height+panel.inset*2
-        radius: 30
-        border.color: Qt.alpha(panel.app.strong,0.25)
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha(panel.app.contrast,0.46) }
-            GradientStop { position: 1; color: Qt.alpha(panel.app.contrast,0.24) }
-        }
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 2
-            color: "transparent"
-            radius: parent.radius-2
-            border.color: Qt.alpha(panel.app.strong,0.055)
-        }
+        radius: 33
+        depth: 1
         Column {
             id: controls
             x: panel.inset
@@ -209,7 +201,7 @@ Column {
                 columns: panel.narrow ? 2 : 4
                 Repeater {
                     model: [["input","keys",qsTr("Shortcuts")],["apps","terminal",qsTr("Terminal")],
-                            ["power","power",qsTr("Power"),"awake"],["windows","animations",qsTr("Motion")]]
+                            ["power","power",qsTr("Power"),"awake"],["windows","animations",qsTr("Motion"),"motionProfile"]]
                     delegate: Link {
                         id: shortcut
                         required property var modelData
@@ -248,10 +240,10 @@ Column {
                 Layout.preferredHeight: 54+panel.fs*2
                 Accessible.name: modelData[1]+", "+modelData[2]
                 onClicked: panel.app.go(modelData[0],modelData[3])
-                background: Rectangle {
-                    radius: panel.app.curve
-                    color: summary.hovered ? panel.app.hover : panel.app.panel
-                    border.color: summary.visualFocus ? panel.app.accent : panel.app.edge
+                background: GlassPane {
+                    app: panel.app
+                    highlighted: summary.hovered
+                    focused: summary.visualFocus
                 }
                 RowLayout {
                     anchors.fill: parent

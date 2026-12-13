@@ -447,10 +447,11 @@ Item {
                 grid.currentIndex = index
                 grid.positionViewAtIndex(index,GridView.Contain)
             }
-            background: Rectangle {
-                radius: store.app.curve
-                color: card.hovered ? store.app.hover : store.app.panel
-                border.color: card.hovered || card.visualFocus || (grid.visualFocus && card.GridView.isCurrentItem) ? store.app.accent : store.app.edge
+            background: GlassPane {
+                app: store.app
+                depth: 0.18
+                focused: card.visualFocus || (grid.activeFocus && card.GridView.isCurrentItem)
+                highlighted: card.hovered
             }
             Rectangle {
                 visible: store.gallery

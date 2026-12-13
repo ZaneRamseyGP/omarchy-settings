@@ -49,6 +49,10 @@ ApplicationWindow {
     readonly property color selected: Qt.tint(bg, Qt.alpha(accent,0.14))
     readonly property string uiFont: "sans-serif"
     readonly property int curve: 18
+    readonly property bool liquid: backend.motionProfile === "liquid"
+    readonly property bool moving: !theme.reduceMotion && (liquid || backend.motionProfile === "drift")
+    readonly property bool shaders: root.GraphicsInfo.api === GraphicsInfo.OpenGL || root.GraphicsInfo.api === GraphicsInfo.Vulkan
+    readonly property alias paper: wallpaperTexture
     readonly property string query: search.text.trim().toLowerCase()
     readonly property bool searching: query !== ""
     readonly property var look: backend.page.appearance
@@ -105,6 +109,8 @@ ApplicationWindow {
     readonly property var hits: {
         if (!searching) return []
         let items = []
+        if (matches([qsTr("Motion profile"),qsTr("Liquid"),qsTr("Drift"),qsTr("Quiet"),qsTr("Original")].join(" ")))
+            items.push({page:"windows",target:"motionProfile",title:qsTr("Motion profile"),hint:qsTr("Windows")})
         for (const s of sections)
             if (matches(s.join(" ")))
                 items.push({page:s[0],title:s[1],hint:s[2]})
@@ -160,7 +166,7 @@ ApplicationWindow {
     function choose(hit) {
         if (!hit) return
         if (hit.store) openStore(hit.store)
-        else if (hit.page) go(hit.page)
+        else if (hit.page) go(hit.page,hit.target)
         else backend.openMenu(hit.route)
     }
     function findSettings() {
@@ -354,15 +360,23 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rtl
         LayoutMirroring.childrenInherit: true
 
+        Image {
+            id: wallpaperTexture
+            visible: false
+            asynchronous: true
+            sourceSize.width: 1024
+            source: win.liquid && win.shaders ? backdrop.source : ""
+        }
         // Interpolating a small wallpaper sample gives a soft tint without
         // capturing the scene or running a blur pass on every scroll frame.
         Image {
+            id: backdrop
             anchors.fill: parent
             source: win.candidate?.image || backend.wallpaper
             sourceSize: Qt.size(18,12)
             asynchronous: true
             smooth: true
-            opacity: win.light ? 0.18 : 0.31
+            opacity: win.liquid ? (win.light ? 0.26 : 0.46) : win.light ? 0.18 : 0.31
         }
 
         Rectangle {
@@ -458,10 +472,10 @@ ApplicationWindow {
                 height: Math.max(53,win.fs*3.7)
                 Accessible.name: qsTr("Store")
                 onClicked: win.openStore("discover")
-                background: Rectangle {
-                    color: Qt.tint(win.surface,Qt.alpha(win.accent,storeLink.hovered ? 0.19 : 0.09))
-                    border.color: storeLink.visualFocus || storeLink.hovered ? win.accent : Qt.alpha(win.accent,0.22)
-                    radius: win.curve
+                background: GlassPane {
+                    app: win
+                    highlighted: storeLink.hovered
+                    focused: storeLink.visualFocus
                 }
                 RowLayout {
                     anchors.fill: parent
@@ -637,6 +651,37 @@ ApplicationWindow {
                 ScrollBar.vertical: ScrollBar {}
                 Column {
                     id: body
+                    transform: Translate { id: slide }
+                    Connections {
+                        target: backend
+                        function onCurrentChanged() {
+                            transition.stop()
+                            slide.x = 0
+                            body.opacity = 1
+                            pending = !win.inStore
+                        }
+                        property bool pending: false
+                        function onPageChanged() {
+                            if (!pending || !backend.page.groups.length) return
+                            pending = false
+                            if (!theme.reduceMotion && ["quiet","drift"].includes(backend.motionProfile))
+                                transition.start()
+                        }
+                    }
+                    ParallelAnimation {
+                        id: transition
+                        NumberAnimation {
+                            target: slide; property: "x"
+                            from: backend.motionProfile === "drift" ? (win.rtl ? -19 : 19) : 0
+                            to: 0; duration: backend.motionProfile === "drift" ? 215 : 0
+                            easing.type: Easing.OutCubic
+                        }
+                        NumberAnimation {
+                            target: body; property: "opacity"; from: 0.48; to: 1
+                            duration: backend.motionProfile === "drift" ? 180 : 85
+                            easing.type: Easing.OutQuad
+                        }
+                    }
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width-2*content.pad
                     spacing: 24
@@ -682,7 +727,9 @@ ApplicationWindow {
                                     delegate: ActionTile { }
                                 }
                             }
-                            Box {
+                            GlassPane {
+                                app: win
+                                depth: 0.66
                                 visible: !group.tiled
                                 width: parent.width
                                 height: entries.height+2
@@ -700,7 +747,11 @@ ApplicationWindow {
                                             readonly property bool diagram: modelData.kind === "choice" &&
                                                 ["layout","position","dockPosition"].includes(modelData.id)
                                             width: entries.width
-                                            sourceComponent: diagram ? diagramRow : standardRow
+                                            sourceComponent: modelData.id === "motionProfile" ? motionRow : diagram ? diagramRow : standardRow
+                                            Component {
+                                                id: motionRow
+                                                MotionPicker { app: win; row: field.modelData }
+                                            }
                                             Component {
                                                 id: diagramRow
                                                 DiagramRow { dataRow: field.modelData; index: field.index }
@@ -956,10 +1007,10 @@ ApplicationWindow {
             if (choice) { picker.rowData = modelData; picker.open() }
             else if (!info) win.change(modelData,"")
         }
-        background: Rectangle {
-            color: tile.hovered ? win.hover : win.panel
-            radius: win.curve
-            border.color: tile.visualFocus || tile.hovered ? win.accent : win.edge
+        background: GlassPane {
+            app: win
+            highlighted: tile.hovered
+            focused: tile.visualFocus
         }
         RowLayout {
             anchors.left: parent.left
@@ -1275,7 +1326,14 @@ ApplicationWindow {
             RowLayout {
                 spacing: 12
                 Badge { name: backend.current }
-                Heading { text: confirm.rowData.title || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                Heading {
+                    text: confirm.rowData.id === "motionProfile"
+                          ? confirm.rowData.labels[confirm.rowData.choices.indexOf(confirm.value)] || confirm.rowData.title
+                          : confirm.rowData.title || ""
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
             }
             Caption { text: confirm.rowData.confirmation || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
             RowLayout {

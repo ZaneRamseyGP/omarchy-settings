@@ -35,10 +35,11 @@ Flickable {
             if (y0<discover.contentY) discover.contentY = y0
             if (y0+height>discover.contentY+discover.height) discover.contentY = y0+height-discover.height
         }
-        background: Rectangle {
-            radius: discover.app.curve
-            color: link.hovered ? discover.app.hover : discover.app.panel
-            border.color: link.hovered || link.visualFocus ? discover.app.accent : discover.app.edge
+        background: GlassPane {
+            app: discover.app
+            depth: 0.18
+            focused: link.visualFocus
+            highlighted: link.hovered
         }
     }
     component Shelf: Column {

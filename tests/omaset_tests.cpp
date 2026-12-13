@@ -290,7 +290,10 @@ private slots:
         QTRY_COMPARE(lines(hypr.filePath("calls")), 2);
         QTRY_COMPARE(theme.radius(), 4);
 
-        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":10}"));
+        QVERIFY(write(hypr.filePath("response.json"),
+                      R"({"option":"decoration:rounding","int":10}
+
+{"option":"animations:enabled","bool":false})"));
         QTest::qWait(300);
         QCOMPARE(lines(hypr.filePath("calls")), 2);
         // Events arrive in pieces; only a whole configreloaded line counts.
@@ -300,6 +303,7 @@ private slots:
         QCOMPARE(lines(hypr.filePath("calls")), 2);
         hyprland->write("oaded>>\n");
         QTRY_COMPARE(theme.radius(), 10);
+        QVERIFY(theme.reduceMotion());
         QCOMPARE(lines(hypr.filePath("calls")), 3);
     }
 
@@ -816,6 +820,12 @@ private slots:
             page.actions["demo"].run = [&](QString) { ++calls; return Result{}; };
             page.slider("volume","Volume",{},45,{"true"});
             page.info("Unavailable",{});
+            if (name=="windows") {
+                page.group("Motion");
+                page.choice("motionProfile","Motion profile",{},"liquid",{"liquid","drift","quiet","original"},
+                            {"true"},{"Liquid","Drift","Quiet","Original"},"Reload Hyprland?");
+                page.actions["motionProfile"].run = [&](QString) { ++calls; return Result{}; };
+            }
             return page;
         });
         backend.select("appearance");
@@ -882,6 +892,17 @@ private slots:
         QTRY_VERIFY(!backend.busy() && !backend.loading());
         click(item(root,"open-bluetooth"));
         QTRY_COMPARE(backend.current(),"devices");
+        QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+        for (char c : QByteArray("drift")) QTest::keyClick(window,c);
+        QTest::keyClick(window,Qt::Key_Return);
+        QTRY_COMPARE(backend.current(),"windows");
+        QTRY_VERIFY(item(root,"motion-liquid") && item(root,"motion-liquid")->hasActiveFocus());
+        click(item(root,"motion-drift"));
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QCOMPARE(confirm->property("value").toString(),"drift");
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!confirm->property("visible").toBool());
+        QCOMPARE(calls.load(),1);
         window->resize(580,520);
         QTRY_VERIFY(window->property("compact").toBool());
         QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);

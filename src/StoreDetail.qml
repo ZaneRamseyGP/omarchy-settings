@@ -109,10 +109,9 @@ Item {
             width: detail.storeView.inner
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 26
-            Rectangle {
-                color: detail.app.panel
-                border.color: detail.app.edge
-                radius: detail.app.curve
+            GlassPane {
+                app: detail.app
+                depth: 0.72
                 width: parent.width
                 height: intro.implicitHeight+2*intro.anchors.margins
                 RowLayout {
@@ -318,10 +317,11 @@ Item {
                                     const bottom = mapToItem(view.contentItem,0,0).y + height
                                     if (bottom>view.contentY+view.height) view.contentY=bottom-view.height
                                 }
-                                background: Rectangle {
-                                    color: relatedItem.hovered ? detail.app.hover : detail.app.panel
-                                    border.color: relatedItem.visualFocus ? detail.app.accent : detail.app.edge
-                                    radius: detail.app.curve
+                                background: GlassPane {
+                                    app: detail.app
+                                    depth: 0.18
+                                    focused: relatedItem.visualFocus
+                                    highlighted: relatedItem.hovered
                                 }
                                 RowLayout {
                                     anchors.fill: parent; anchors.margins: 12
