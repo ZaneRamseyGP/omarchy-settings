@@ -1,8 +1,8 @@
-![Omarchy Settings showing the Tokyo Night theme](docs/appearance.png)
+![Overview in the Tokyo Night theme](docs/overview.png)
 
 # Omarchy Settings
 
-A community-built settings app for [Omarchy](https://omarchy.org/). Find desktop, hardware, and system controls in 18 searchable sections. Preview themes, compare window layouts, and adjust everyday settings in one native Qt Quick window.
+A community-built settings app for [Omarchy](https://omarchy.org/). Find desktop, hardware, and system controls in 19 searchable sections. Preview themes, compare window layouts, and adjust everyday settings in one native Qt Quick window.
 
 This is an independent project. It was tested on Omarchy 4.6.1 with Hyprland. Hardware support and available controls depend on your session. The interface includes English, Danish, and Arabic.
 
@@ -42,24 +42,30 @@ Press **Super + Space** and search for **Omarchy Settings**, or run `~/.local/bi
 
 ## First steps
 
+**Overview** is the starting page. The desktop preview opens Appearance. Select the workspace diagram to change tiling, or select free space to see disk usage. Quick controls appear when the system reports their state. Common tasks take you to the matching settings, with the relevant control focused when available.
+
 Press **/** and type a term like `volume` or `touchpad`. Use the arrow keys to select a result and press **Enter**. An arrow pointing up and right opens a separate tool.
 
 In **Appearance**, select a miniature desktop or press **Ctrl+←** or **Ctrl+→** to preview a theme. Only the Settings window changes while you browse. Choose **Apply theme** to switch the desktop, or press **Esc** to cancel. **View all** opens the searchable gallery. Filter by dark, light or custom themes. Switch to **Wallpapers** to preview still images for the active theme. Use **Manage** for the native video picker, personal wallpaper folder, theme updates and removal. Installing from a URL through Omarchy’s native installer also applies the theme.
 
 In **Windows**, hover over a corner or opacity option or focus it with **Tab**. The three miniature workspaces show the effect over your wallpaper. Click or press **Enter** to apply it. Narrow windows use dropdowns to save space.
 
-[See the workspace layout controls in a light theme](docs/windows.png)
+[Appearance gallery](docs/appearance.png) · [Workspace layouts in a light theme](docs/windows.png)
 
 ## Store
 
-Open **Store** from the sidebar or run `omaset open store`. Choose a tab, select a source and search by name. Open a card to review the details before installing. Press **Ctrl+R** to refresh the current list.
+Choose **Store** at the bottom of the sidebar or run `omaset open store`. The Store fills the window with its own navigation. **Settings** returns to the section you left.
 
-![Apps in the Store](docs/store.png)
+Start on **Discover** for app collections, categories, shell plugins, installed apps and the theme gallery. Choose **Apps**, **Plugins** or **Themes** to search that section. Select a listing to read its description and see its source, available actions and related items. Click a screenshot to enlarge it. Use **Back** to return to the list with your search and position intact. Press **Ctrl+R** to refresh the current list.
 
-- **Apps** shows a selection of 46 desktop apps when available in your local pacman databases. Filter by category, repository or installation status. The Omarchy and Arch Linux labels identify the package source. Packages can come from other publishers. Install and Remove open an interactive pacman transaction in your terminal. Check the dependency changes before confirming. Use **About & updates** for system updates.
+![Discover in the Store](docs/store.png)
+
+[App page](docs/app.png) · [Built-in plugin page](docs/plugin.png)
+
+- **Apps** shows a selection of 46 desktop apps when available in your local pacman databases. Filter by category, repository or installation status. The Omarchy and Arch Linux labels identify the package source. Packages can come from other publishers. **Open** starts an installed app when Settings can match it to a supported system launcher. **Install** and **Remove** open an interactive pacman transaction in your terminal. Check the dependency changes before confirming. Use **About & updates** for system updates.
 - **Plugins** opens with built-in plugins from the local Omarchy installation. **Installed** also shows local plugins. Use **Manage** to configure plugins through Omarchy. User plugins with their own manifest folder have **Update** and **Remove** actions with terminal confirmation.
 - **Verified snapshot** and **Unverified** browse community listings from the [Omarchy plugin directory](https://plugins.omarchy.org/). Only directly installable GitHub repositories with a passing upstream check are included. A verified snapshot means the directory’s verified revision matched its last observed and listed commit. Review the linked snapshot and current source. **Omarchy fetches the latest code, which may differ. Plugins can run with your account’s permissions.** Confirm the download and decide whether to enable it in Omarchy’s terminal prompts.
-- **Themes** loads the [community theme gallery](https://omarchy.org/themes/). You can also reach it from **Appearance → Get themes**. Review the repository and choose **Add theme**. Settings checks out a new theme under `~/.config/omarchy/themes`, skips existing names and rejects missing `colors.toml` files and symbolic links. Stay in the gallery to go straight to the local preview. Only **Apply theme** changes the desktop.
+- **Themes** loads the [community theme gallery](https://omarchy.org/themes/). You can also reach it from **Appearance → Get themes**. The swatches are sampled from the preview image. Review the repository and choose **Add theme**. Settings checks out a new theme under `~/.config/omarchy/themes`, skips existing names and rejects missing `colors.toml` files and symbolic links. Stay in the gallery to go straight to the local preview. Only **Apply theme** changes the desktop.
 
 Opening a community section fetches its directory and visible thumbnails. The directory cache lasts an hour and can be used offline if a refresh fails. Thumbnails need a connection. Settings ignores commands embedded in remote listings. Source labels and snapshot checks cannot guarantee the safety of third-party software.
 
@@ -67,6 +73,7 @@ Opening a community section fetches its directory and visible thumbnails. The di
 
 | Section | In this window | Opens an existing tool |
 | --- | --- | --- |
+| Overview | Desktop, workspace layout, disk space, quick controls and common tasks | — |
 | Appearance | Theme and wallpaper previews, monospace font, text size, icon pack | Native theme and background tools |
 | Bar & dock | Bar visibility, edges, backgrounds, clock format, dock behavior | Plugins |
 | Windows | Layout, gaps, opacity, corners, animations | Hyprland appearance file |
@@ -98,6 +105,9 @@ Most controls apply immediately. The app asks for confirmation before disruptive
 | Ctrl+Up / Ctrl+Down | Previous or next category |
 | Ctrl+Left / Ctrl+Right | Preview adjacent themes or wallpapers |
 | Ctrl+B / Ctrl+M | Switch to wallpapers or manage appearance |
+| Ctrl+0 | Return to Discover in Store |
+| Alt+Left / Escape | Go back in Store |
+| Page Up / Page Down | Scroll a Store page |
 | Ctrl+1 / Ctrl+2 / Ctrl+3 | Browse apps, built-in plugins or themes in Store |
 | Ctrl+4 | Browse community plugins with verified snapshots in Store |
 | Ctrl+L / Ctrl+I | Focus Store search or open listing details |

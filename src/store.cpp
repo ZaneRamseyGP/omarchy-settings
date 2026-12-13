@@ -94,10 +94,13 @@ Catalog::Items Catalog::plugins(const QByteArray &json) {
             obj["verificationSnapshotStatus"] != "verified" || obj["listingValidatedCommit"].toString() != sha ||
             !commit.match(sha).hasMatch() || obj["upstreamObservedCommit"].toString() != sha) sha.clear();
         const auto image = obj["previewThumbnail"].toString();
+        const auto hero = obj["previewImage"].toString();
         items.append({{"key",id},{"id",id},{"name",name},{"repo",repo},{"source","community"},
                       {"author",repo.section('/',3,3)},{"description",plain(obj["description"].toString(),450)},
                       {"category",plain(obj["category"].toString(),40)},{"version",plain(obj["version"].toString(),40)},
                       {"image",preview.match(image).hasMatch() ? "https://plugins.omarchy.org/"+image : QString()},
+                      {"hero",preview.match(hero).hasMatch() ? "https://plugins.omarchy.org/"+hero : QString()},
+                      {"license",plain(obj["license"].toString(),60)},{"kind",plain(obj["kind"].toString(),40)},
                       {"sha",sha},{"stars",qBound(0,obj["stars"].toInt(),1000000)}});
         if (items.size() >= 12000) break;
     }
@@ -144,6 +147,24 @@ Listing apps() {
         {"steam","Steam","apps",games},{"lutris","Lutris","apps",games},
         {"supertuxkart","SuperTuxKart","apps",games},{"0ad","0 A.D.","apps",games}
     };
+    const QMap<QString,QString> summaries{
+        {"omawrite",tr("Write notes and drafts in Markdown with a distraction-free editor.")},
+        {"omareel",tr("Record your screen, zoom in on the action and edit the recording.")},
+        {"folio",tr("Browse files and organize folders with keyboard shortcuts.")},
+        {"omacharts",tr("Turn data into charts for reports and presentations.")},
+        {"omafeed",tr("Follow blogs and news from your RSS feeds in one place.")},
+        {"omakade",tr("Organize and launch games from your local library.")},
+        {"omaview",tr("View photos and play videos in a single app.")},
+        {"omacalc",tr("Do everyday calculations in a compact desktop calculator.")},
+        {"omasnap",tr("Capture part of your screen and annotate the screenshot.")},
+        {"omacut",tr("Trim the beginning or end of a video clip.")},
+        {"plain",tr("Edit configuration files and plain text on your desktop.")},
+        {"hype",tr("Create slide decks in Markdown and edit slides visually.")},
+        {"monologue",tr("Record video from your webcam in a window that follows your theme.")},
+        {"signed",tr("Fill out PDF forms, add dates and sign documents.")},
+        {"herdr",tr("Keep terminal sessions and coding agents together in one workspace.")},
+        {"omatrack",tr("Compare motorsport telemetry across different recording formats.")}
+    };
     const auto available = run({"pacman","-Sl"},10000);
     const auto local = run({"pacman","-Q"},10000);
     if (!available.ok() || !local.ok()) return {{},tr("Could not read the pacman package databases.")};
@@ -168,12 +189,26 @@ Listing apps() {
         if (field=="Name") pkg = value;
         if (field=="Version") metadata[pkg]["version"] = value;
         if (field=="Description") metadata[pkg]["description"] = value;
+        if (field=="Licenses") metadata[pkg]["license"] = value;
+        if (field=="Installed Size") metadata[pkg]["disk"] = value;
         if (field=="Download Size") metadata[pkg]["size"] = value;
     }
     Catalog::Items items;
     for (const auto &app : picks) {
         if (!metadata.contains(app.pkg)) continue;
         auto item = metadata[app.pkg];
+        if (summaries.contains(app.pkg)) item["description"] = summaries.value(app.pkg);
+        // Resolve only desktop entries in the system applications directory.
+        // A community listing can never supply a launcher or executable.
+        static const QMap<QString,QString> launchers{
+            {"code","code-oss"},{"obs-studio","com.obsproject.Studio"},{"brave-bin","brave-browser"},
+            {"krita","org.kde.krita"},{"inkscape","org.inkscape.Inkscape"},{"okular","org.kde.okular"},
+            {"libreoffice-fresh","libreoffice-startcenter"},{"kdenlive","org.kde.kdenlive"},
+            {"telegram-desktop","org.telegram.desktop"},{"godot","org.godotengine.Godot"},
+            {"filelight","org.kde.filelight"},{"keepassxc","org.keepassxc.KeePassXC"}};
+        const auto desktop = "/usr/share/applications/"+launchers.value(app.pkg,app.pkg)+".desktop";
+        if (versions.contains(app.pkg) && QFileInfo(desktop).isFile() && !QStandardPaths::findExecutable("gio").isEmpty())
+            item["desktop"] = desktop;
         item.insert(QVariantMap{{"key",app.pkg},{"id",app.pkg},{"name",app.name},{"category",app.category},
                                 {"icon",app.icon},{"source",sources[app.pkg]},{"installed",versions.contains(app.pkg)},
                                 {"localVersion",versions.value(app.pkg)}});
@@ -229,6 +264,8 @@ Listing listing(QString section, bool refresh) {
     Listing list;
     QSet<QString> installed;
     const QString root = qEnvironmentVariable("OMARCHY_PATH","/usr/share/omarchy")+"/shell/plugins/";
+    const QMap<QString,QString> labels{{"bar-widget",tr("Bar widget")},{"service",tr("Service")},
+        {"panel",tr("Panel")},{"overlay",tr("Overlay")},{"bar",tr("Bar")},{"menu",tr("Menu")}};
     const auto entries = manifests.array();
     for (const auto &record : entries) {
         const auto obj = record.toObject();
@@ -244,7 +281,8 @@ Listing listing(QString section, bool refresh) {
         list.items.append({{"key",id},{"id",id},{"name",plain(obj["name"].toString(),96)},
                            {"source",builtin ? "builtin" : "local"},{"managed",managed},
                            {"description",plain(obj["description"].toString(),450)},{"installed",true},
-                           {"category",kinds.isEmpty() ? QString() : kinds.first().toString()}});
+                           {"version",plain(obj["version"].toString(),40)},
+                           {"category",kinds.isEmpty() ? tr("Plugin") : labels.value(kinds.first().toString(),kinds.first().toString())}});
     }
     if (section=="community") {
         list = directory(true,refresh);
@@ -289,7 +327,8 @@ void Store::load(QString section, bool refresh) {
     emit changed();
     const int generation = ++m_generation;
     auto *watcher = new QFutureWatcher<Listing>(this);
-    connect(watcher,&QFutureWatcher<Listing>::finished,this,[this,watcher,generation] {
+    auto lock = std::make_shared<QEventLoopLocker>();
+    connect(watcher,&QFutureWatcher<Listing>::finished,this,[this,watcher,generation,lock] {
         watcher->deleteLater();
         if (generation!=m_generation) return;
         const auto result = watcher->result();
@@ -333,14 +372,23 @@ QVariantMap Store::search(QString term, QString filter, QString category, int li
     return {{"items",page},{"total",count}};
 }
 
+QVariantMap Store::lookup(QString key) const {
+    auto match = std::find_if(m_items.cbegin(),m_items.cend(),[&](const auto &i){return i.value("key")==key;});
+    return match==m_items.cend() ? QVariantMap{} : *match;
+}
+
 void Store::activate(QString key, bool installed, QString operation) {
     if (m_busy) return;
-    auto match = std::find_if(m_items.cbegin(),m_items.cend(),[&](const auto &i){return i.value("key")==key;});
-    if (match==m_items.cend() || match->value("installed").toBool()!=installed) {
+    const auto item = lookup(key);
+    if (item.isEmpty() || item.value("installed").toBool()!=installed) {
         emit message(tr("Listing changed. Refresh and try again."),true);
         return;
     }
-    const auto item = *match;
+    if (operation=="launch" && m_section=="apps" && installed && item.contains("desktop")) {
+        const auto result = run({"gio","launch",item.value("desktop").toString()},5000,true);
+        if (!result.ok()) emit message(result.error,true);
+        return;
+    }
     const QString repo = item.value("repo").toString();
     if (!operation.isEmpty() && (m_section!="local" || !installed || !item.value("managed").toBool() ||
                                  (operation!="remove" && operation!="update"))) return;
@@ -380,4 +428,29 @@ void Store::activate(QString key, bool installed, QString operation) {
     auto result = run(args,5000,true);
     if (!result.ok()) emit message(result.error,true);
     else if (args.first()=="xdg-terminal-exec") emit message(tr("Continue in the terminal. Refresh after it closes."),false);
+}
+
+// Sample only the pixels already displayed by the preview. The website supplies
+// screenshots, so these colors describe the image rather than the theme files.
+QStringList Store::swatches(const QImage &preview) const {
+    auto sample = preview.scaled(80,45,Qt::IgnoreAspectRatio,Qt::SmoothTransformation);
+    QMap<QRgb,int> counts;
+    for (int y=0; y<sample.height(); ++y)
+        for (int x=0; x<sample.width(); ++x)
+            ++counts[sample.pixel(x,y) & 0xfff8f8f8];
+    auto keys = counts.keys();
+    std::stable_sort(keys.begin(),keys.end(),[&](QRgb a,QRgb b){return counts.value(a)>counts.value(b);});
+    QStringList colors;
+    for (QRgb rgb : keys) {
+        const QColor candidate(rgb);
+        bool distinct = true;
+        for (const auto &name : std::as_const(colors)) {
+            const QColor color(name);
+            if (qAbs(color.red()-candidate.red())+qAbs(color.green()-candidate.green())+
+                qAbs(color.blue()-candidate.blue())<86) distinct=false;
+        }
+        if (distinct) colors << candidate.name();
+        if (colors.size()==6) break;
+    }
+    return colors;
 }

@@ -468,6 +468,9 @@ private slots:
         record["repo"] = "https://github.com/dev/weather?other";
         QVERIFY(parse().isEmpty());
         QVERIFY(Catalog::plugins("not json").isEmpty());
+        QImage sample(80,45,QImage::Format_RGB32);
+        sample.fill(Qt::black);
+        QCOMPARE(Store().swatches(sample),QStringList{"#000000"});
     }
 
     void storeWorkflow() {
@@ -548,7 +551,7 @@ private slots:
         QCOMPARE(readFile(colors),"keep me");
 
         // The real window must filter using the focused field and leave
-        // installation to an explicit action inside the details dialog.
+        // installation to an explicit action on the listing page.
         Translator translator(dir.filePath("language"));
         Theme theme(dir.path());
         QQmlApplicationEngine engine;
@@ -563,23 +566,65 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
         auto *root = window->contentItem();
-        QTRY_VERIFY(item(root,"storeGrid"));
+        QTRY_VERIFY(item(root,"pick-folio") && item(root,"pick-folio")->isVisible());
+        QVERIFY(!item(root,"nav-store")->isVisible());
+        auto click = [&](const QString &name) {
+            auto *control = item(root,name);
+            QVERIFY2(control && control->isVisible(),qPrintable(name));
+            QVERIFY(QMetaObject::invokeMethod(control,"click"));
+        };
+        window->resize(620,480);
+        auto *discover = item(root,"discoverPage");
+        QVERIFY(discover);
+        QTRY_VERIFY(discover->property("contentHeight").toReal()>discover->height());
+        QTest::keyClick(window,Qt::Key_PageDown);
+        QTRY_VERIFY(discover->property("contentY").toReal()>0);
+        const auto offset = discover->property("contentY");
+        click("pick-folio");
+        QTRY_VERIFY(item(root,"listingPage"));
+        QCOMPARE(item(root,"storeAction")->property("text").toString(),"Remove");
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!item(root,"listingPage"));
+        QCOMPARE(discover->property("contentY"),offset);
+        QTest::keyClick(window,Qt::Key_PageUp);
+        click("discover-apps");
+        QTRY_COMPARE(item(root,"storeGrid")->property("count").toInt(),1);
+        click("collectionBack");
+        QTRY_VERIFY(discover->isVisible());
+        window->resize(1120,822);
+        QTest::keyClick(window,Qt::Key_1,Qt::ControlModifier);
+        QTRY_VERIFY(item(root,"storeGrid")->isVisible());
         QTRY_COMPARE(item(root,"storeGrid")->property("count").toInt(),2);
         QTest::keyClick(window,Qt::Key_L,Qt::ControlModifier);
         for (char c : QByteArray("firefox")) QTest::keyClick(window,c);
         QTRY_COMPARE(item(root,"storeGrid")->property("count").toInt(),1);
         QTest::keyClick(window,Qt::Key_Return);
-        QTRY_VERIFY(window->property("modalOpen").toBool());
+        QTRY_VERIFY(item(root,"listingPage") && item(root,"listingPage")->isVisible());
         QVERIFY(readFile(args).contains("omarchy-plugin-add"));
         QTRY_VERIFY(item(root,"storeAction"));
         auto *button = item(root,"storeAction");
         QCOMPARE(button->property("text").toString(),"Install");
         QVERIFY(QMetaObject::invokeMethod(button,"click"));
         QTRY_VERIFY(readFile(args).endsWith("extra/firefox"));
-        QTRY_VERIFY(!window->property("modalOpen").toBool());
+        click("listingBack");
+        QTRY_VERIFY(!item(root,"listingPage"));
+        QCOMPARE(item(root,"storeSearch")->property("text").toString(),"firefox");
+        QCOMPARE(item(root,"storeGrid")->property("count").toInt(),1);
         QTest::keyClick(window,Qt::Key_2,Qt::ControlModifier);
         QTRY_VERIFY(!store.busy());
         QCOMPARE(item(root,"storeGrid")->property("count").toInt(),0);
+        QTest::keyClick(window,Qt::Key_0,Qt::ControlModifier);
+        QTRY_VERIFY(item(root,"feature-themes")->isVisible());
+        click("leaveStore");
+        QTRY_COMPARE(backend.current(),"overview");
+        QTRY_VERIFY(item(root,"nav-store")->isVisible());
+        QTRY_VERIFY(!backend.loading());
+        click("nav-store");
+        QTRY_COMPARE(backend.current(),"store");
+        QTRY_VERIFY(!store.busy());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_COMPARE(backend.current(),"overview");
+        QTRY_VERIFY(!backend.loading());
     }
 
     void themeAndLayoutPreviews() {
@@ -806,7 +851,9 @@ private slots:
         for (auto name : pageIds()) {
             backend.select(name);
             QTRY_VERIFY(!backend.loading());
-            QVERIFY(item(root,"row-demo"));
+            if (name=="store") QTRY_VERIFY(item(root,"feature-themes"));
+            else if (name=="overview") QTRY_VERIFY(item(root,"overview-appearance"));
+            else QVERIFY(item(root,"row-demo"));
             auto *icon = item(root,"pageIcon");
             QVERIFY(icon);
             QCOMPARE(icon->property("name").toString(),name);

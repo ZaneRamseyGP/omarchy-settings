@@ -6,6 +6,11 @@
         <file>pixels.js</file>
         <file>ThemeBanner.qml</file>
         <file>StoreView.qml</file>
+        <file>StoreDiscover.qml</file>
+        <file>StoreDetail.qml</file>
+        <file>StoreArt.qml</file>
+        <file>Skyline.qml</file>
+        <file>Overview.qml</file>
         <file>ThemeLibrary.qml</file>
         <file>DesktopTile.qml</file>
         <file>LayoutDiagram.qml</file>

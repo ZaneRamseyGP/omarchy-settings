@@ -52,7 +52,9 @@ ApplicationWindow {
     readonly property bool appearance: backend.current === "appearance" && !!look.cards
     readonly property bool typing: search.activeFocus || libraryFiltering || !!market?.typing
     readonly property StoreView market: storeLoader.item as StoreView
-    property string storeStart: "apps"
+    property string storeStart: "discover"
+    property string returnSection: "overview"
+    readonly property bool inStore: backend.current === "store"
     function openStore(section) {
         storeStart = section
         go("store")
@@ -72,6 +74,7 @@ ApplicationWindow {
     font.pixelSize: fs
 
     readonly property var sections: [
+        [ "overview",qsTr("Overview"),qsTr("Quick controls and shortcuts") ],
         [ "appearance",qsTr("Appearance"),qsTr("Themes, wallpaper, font, text size, app icons"),qsTr("Desktop") ],
         [ "desktop",qsTr("Bar & dock"),qsTr("Position, visibility, clock format, background, plugins") ],
         [ "windows",qsTr("Windows"),qsTr("Gaps, corners, opacity, workspace layout, animations, blur") ],
@@ -82,14 +85,14 @@ ApplicationWindow {
         [ "sound",qsTr("Sound"),qsTr("Audio, volume, mute, microphone, mixer") ],
         [ "input",qsTr("Keyboard & mouse"),qsTr("Touchpad, touchscreen, shortcuts, natural scrolling, sensitivity, tap to click, layout") ],
         [ "power",qsTr("Power & battery"),qsTr("Power profile, stay awake, idle, screensaver, lock") ],
-        [ "store",qsTr("Store"),qsTr("Install apps, plugins and themes"),qsTr("System") ],
-        [ "apps",qsTr("Applications"),qsTr("Default browser, terminal, editor, install, remove, startup") ],
+        [ "apps",qsTr("Applications"),qsTr("Default browser, terminal, editor, install, remove, startup"),qsTr("System") ],
         [ "security",qsTr("Privacy & security"),qsTr("Account, user, password, camera, fingerprint, SSH") ],
         [ "region",qsTr("Time & language"),qsTr("Date, clock, region, time zone, formats") ],
         [ "storage",qsTr("Storage"),qsTr("Disk usage, home folder, snapshots, backup") ],
         [ "accessibility",qsTr("Accessibility"),qsTr("Reduce motion, text size, key repeat, dictation") ],
         [ "system",qsTr("About & updates"),qsTr("System monitor, hostname, CPU, memory, kernel, firmware") ],
-        [ "more",qsTr("More settings"),qsTr("All Omarchy menus and advanced tools") ]
+        [ "more",qsTr("More settings"),qsTr("All Omarchy menus and advanced tools") ],
+        [ "store",qsTr("Store"),qsTr("Install apps, plugins and themes") ]
     ]
     readonly property int selectedIndex: Math.max(0,sections.findIndex(s => s[0] === backend.current))
     function matches(value) {
@@ -102,6 +105,10 @@ ApplicationWindow {
         for (const s of sections)
             if (matches(s.join(" ")))
                 items.push({page:s[0],title:s[1],hint:s[2]})
+        for (const pair of [["apps",qsTr("Browse apps")],["plugins",qsTr("Browse plugins")],["themes",qsTr("Community themes")]]) {
+            if (matches(pair[1]+" "+qsTr("Store")))
+                items.push({page:"store",store:pair[0],title:pair[1],hint:qsTr("Store")})
+        }
         let seen = {}
         for (const entry of backend.menus) {
             if (!matches(entry.title+" "+entry.keywords+" "+entry.path)) continue
@@ -112,9 +119,12 @@ ApplicationWindow {
         }
         return items
     }
-    function go(id) {
+    property string targetControl: ""
+    function go(id,target) {
         if (backend.busy) return
-        if (id!=="store") storeStart = "apps"
+        targetControl = target || ""
+        if (id==="store" && !inStore) returnSection = backend.current || "overview"
+        if (id!=="store") storeStart = "discover"
         addedTheme = ""
         smallSearch = false
         search.clear()
@@ -127,12 +137,31 @@ ApplicationWindow {
         scroll.contentY = 0
         backend.select(id)
     }
+    function reveal(item) {
+        const pos = item.mapToItem(scroll.contentItem,0,0)
+        if (pos.x >= 0 && pos.x < scroll.width && pos.y >= 0 && pos.y < scroll.contentHeight) {
+            if (pos.y+item.height > scroll.contentY+scroll.height) scroll.contentY=pos.y+item.height-scroll.height
+            if (pos.y < scroll.contentY) scroll.contentY=pos.y
+        }
+    }
+    function focusTarget(control,id) {
+        if (!targetControl || id!==targetControl) return
+        Qt.callLater(() => {
+            if (control && control.visible && targetControl===id) {
+                control.forceActiveFocus(Qt.TabFocusReason)
+                reveal(control)
+                targetControl = ""
+            }
+        })
+    }
     function choose(hit) {
         if (!hit) return
-        if (hit.page) go(hit.page)
+        if (hit.store) openStore(hit.store)
+        else if (hit.page) go(hit.page)
         else backend.openMenu(hit.route)
     }
     function findSettings() {
+        if (market) { market.find(); return }
         if (compact) { drawer = false; smallSearch = true }
         search.forceActiveFocus()
         search.selectAll()
@@ -209,8 +238,8 @@ ApplicationWindow {
     Shortcut { sequence: "F1"; onActivated: help.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: help.open() }
-    Shortcut { sequence: "Ctrl+Down"; enabled: !win.modalOpen; onActivated: win.go(win.sections[(win.selectedIndex+1)%win.sections.length][0]) }
-    Shortcut { sequence: "Ctrl+Up"; enabled: !win.modalOpen; onActivated: win.go(win.sections[(win.selectedIndex+win.sections.length-1)%win.sections.length][0]) }
+    Shortcut { sequence: "Ctrl+Down"; enabled: !win.modalOpen && !win.inStore; onActivated: win.go(win.sections[(win.selectedIndex+1)%win.sections.length][0]) }
+    Shortcut { sequence: "Ctrl+Up"; enabled: !win.modalOpen && !win.inStore; onActivated: win.go(win.sections[(win.selectedIndex+win.sections.length-1)%win.sections.length][0]) }
     Shortcut { sequence: "Ctrl+Right"; enabled: win.canBrowse; onActivated: win.browse(win.rtl ? -1 : 1) }
     Shortcut { sequence: "Ctrl+Left"; enabled: win.canBrowse; onActivated: win.browse(win.rtl ? 1 : -1) }
     Shortcut { sequence: "Ctrl+B"; enabled: win.appearance && !win.searching && !win.modalOpen; onActivated: win.switchCollection(!win.wallpapers) }
@@ -221,7 +250,7 @@ ApplicationWindow {
         enabled: !win.modalOpen
         onActivated: {
             if (win.drawer) win.drawer = false
-            else if (win.market && !win.searching && win.market.clearSearch()) return
+            else if (win.market) win.market.back()
             else if (win.libraryFiltering) studio.clearSearch()
             else if (win.previewId && !win.typing) win.previewId = ""
             else if (win.expanded && !win.searching) win.expanded = false
@@ -258,11 +287,9 @@ ApplicationWindow {
             id: label
             anchors.left: parent.left
             width: Math.min(implicitWidth,parent.width)
-            font.pixelSize: Math.max(11,win.fs-2)
+            font.pixelSize: win.fs+4
             font.weight: Font.Bold
-            font.letterSpacing: 1.1
-            font.capitalization: Font.AllUppercase
-            color: win.accent
+            color: win.strong
             ToolTip.visible: truncated && pointer.hovered
             ToolTip.text: text
             HoverHandler { id: pointer }
@@ -287,11 +314,7 @@ ApplicationWindow {
             border.color: hit.visualFocus ? win.accent : "transparent"
         }
         onActiveFocusChanged: if (activeFocus && visualFocus && scroll.contentItem && parent && !win.searching && !win.modalOpen && !objectName.startsWith("nav-")) {
-            let pos = mapToItem(scroll.contentItem,0,0)
-            if (pos.x >= 0 && pos.x < scroll.width && pos.y >= 0 && pos.y < scroll.contentHeight) {
-                if (pos.y+height > scroll.contentY+scroll.height) scroll.contentY = pos.y+height-scroll.height
-                if (pos.y < scroll.contentY) scroll.contentY = pos.y
-            }
+            win.reveal(hit)
         }
     }
     component Tool: Hit {
@@ -346,7 +369,7 @@ ApplicationWindow {
             anchors.left: parent.left
             width: win.rail
             height: parent.height
-            visible: !win.compact || win.drawer
+            visible: !win.inStore && (!win.compact || win.drawer)
             color: win.surface
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.edge }
             RowLayout {
@@ -416,13 +439,38 @@ ApplicationWindow {
                 Key { visible: !search.text && !win.smallSearch; anchors.right: parent.right; anchors.rightMargin: 9; anchors.verticalCenter: parent.verticalCenter; label: "/" }
                 Tool { visible: !!search.text || win.smallSearch; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; symbol: "close"; description: qsTr("Clear search"); onClicked: win.go(backend.current) }
             }
+            Hit {
+                id: storeLink
+                objectName: "nav-store"
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottomMargin: 12
+                width: parent.width-26
+                height: Math.max(53,win.fs*3.7)
+                Accessible.name: qsTr("Store")
+                onClicked: win.openStore("discover")
+                background: Rectangle {
+                    color: Qt.tint(win.surface,Qt.alpha(win.accent,storeLink.hovered ? 0.19 : 0.09))
+                    border.color: storeLink.visualFocus || storeLink.hovered ? win.accent : Qt.alpha(win.accent,0.22)
+                    radius: win.curve
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 10
+                    Sprite { name: "store" }
+                    Caption { text: qsTr("Store"); font.bold: true; Layout.fillWidth: true }
+                    Glyph { name: "next"; ink: win.accent; rotation: win.rtl ? 180 : 0 }
+                }
+            }
             Flickable {
                 id: navScroll
                 anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.topMargin: 82+findBox.height
+                anchors.bottom: storeLink.top
+                anchors.bottomMargin: 6
+                anchors.topMargin: 78+findBox.height
                 width: parent.width
-                contentHeight: nav.height + 16
+                contentHeight: nav.height + 4
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -431,7 +479,7 @@ ApplicationWindow {
                     width: parent.width-26
                     anchors.horizontalCenter: parent.horizontalCenter
                     Repeater {
-                        model: win.sections
+                        model: win.sections.slice(0,-1)
                         delegate: Column {
                             id: section
                             required property var modelData
@@ -439,7 +487,7 @@ ApplicationWindow {
                             width: nav.width
                             RowLayout {
                                 visible: !!section.modelData[3]
-                                height: 38
+                                height: 29
                                 width: parent.width
                                 spacing: 11
                                 Caption {
@@ -463,7 +511,7 @@ ApplicationWindow {
                                 id: navHit
                                 objectName: "nav-"+section.modelData[0]
                                 width: parent.width
-                                height: Math.max(31,win.fs+17)
+                                height: Math.max(30,win.fs+16)
                                 Accessible.name: section.modelData[1]
                                 onClicked: win.go(section.modelData[0])
                                 background: Rectangle {
@@ -507,11 +555,11 @@ ApplicationWindow {
         Item {
             id: content
             anchors.fill: parent
-            anchors.leftMargin: win.compact ? 0 : win.rail
+            anchors.leftMargin: win.compact || win.inStore ? 0 : win.rail
             readonly property real pad: Math.max(win.compact ? 20 : 40,(width-950)/2)
             RowLayout {
                 id: topLine
-                visible: !win.compact || !win.smallSearch
+                visible: !win.inStore && (!win.compact || !win.smallSearch)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.margins: content.pad
@@ -533,6 +581,27 @@ ApplicationWindow {
                     fontSizeMode: Text.HorizontalFit
                     text: win.searching ? qsTr("Search results") : win.sections[win.selectedIndex][1]
                 }
+                Hit {
+                    id: shopShortcut
+                    visible: !win.searching && ["apps","desktop"].includes(backend.current)
+                    implicitHeight: win.fs+24
+                    implicitWidth: shopTitle.visible ? shopTitle.implicitWidth+44 : implicitHeight
+                    objectName: "browseStore"
+                    Accessible.name: shopTitle.text
+                    onClicked: win.openStore(backend.current==="apps" ? "apps" : "plugins")
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Glyph { name: "store"; ink: win.accent; side: 17; anchors.verticalCenter: parent.verticalCenter }
+                        Caption {
+                            id: shopTitle
+                            visible: topLine.width > win.fs*42
+                            text: backend.current==="apps" ? qsTr("Browse apps") : qsTr("Browse plugins")
+                            color: win.accent
+                            font.pixelSize: win.fs-1
+                        }
+                    }
+                }
                 Caption { visible: backend.busy; text: qsTr("Working…"); color: win.accent }
                 Tool { visible: win.compact; symbol: "search"; description: qsTr("Search settings"); onClicked: win.findSettings() }
                 Tool { symbol: "reload"; description: qsTr("Refresh"); onClicked: win.reload() }
@@ -540,11 +609,8 @@ ApplicationWindow {
             }
             Loader {
                 id: storeLoader
-                anchors.top: topLine.bottom
-                anchors.bottom: parent.bottom
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: parent.width-2*content.pad
-                active: backend.current === "store"
+                anchors.fill: parent
+                active: win.inStore
                 visible: active && !win.searching
                 sourceComponent: StoreView { app: win; initial: win.storeStart }
             }
@@ -566,6 +632,12 @@ ApplicationWindow {
                     enabled: !backend.busy
                     Caption { visible: backend.loading && !backend.page.groups.length; text: qsTr("Loading…"); color: win.soft }
                     Loader {
+                        active: backend.current==="overview"
+                        visible: active
+                        width: parent.width
+                        sourceComponent: Overview { app: win }
+                    }
+                    Loader {
                         id: library
                         active: win.appearance
                         visible: active
@@ -577,14 +649,30 @@ ApplicationWindow {
                         }
                     }
                     Repeater {
-                        model: win.appearance && win.expanded ? [] : backend.page.groups
+                        model: (win.appearance && win.expanded) || win.inStore || backend.current==="overview" ? [] : backend.page.groups
                         delegate: Column {
                             id: group
                             required property var modelData
+                            readonly property var rows: modelData.rows
+                            readonly property bool tiled: width>=win.fs*29 && rows.length>1 &&
+                                (rows.every(row => row.kind==="open") ||
+                                 (["appearance","apps"].includes(backend.current) && rows.every(row => ["choice","info"].includes(row.kind))))
                             width: body.width
-                            spacing: 12
+                            spacing: 13
                             SectionTitle { width: parent.width; text: group.modelData.title }
+                            GridLayout {
+                                width: parent.width
+                                visible: group.tiled
+                                columns: group.rows.length%3===0 && width>=win.fs*44 ? 3 : 2
+                                columnSpacing: 12
+                                rowSpacing: 12
+                                Repeater {
+                                    model: group.tiled ? group.rows : []
+                                    delegate: ActionTile { }
+                                }
+                            }
                             Box {
+                                visible: !group.tiled
                                 width: parent.width
                                 height: entries.height+2
                                 Column {
@@ -593,7 +681,7 @@ ApplicationWindow {
                                     y: 1
                                     width: parent.width-2
                                     Repeater {
-                                        model: group.modelData.rows
+                                        model: group.tiled ? [] : group.rows
                                         delegate: Loader {
                                             id: field
                                             required property int index
@@ -833,6 +921,61 @@ ApplicationWindow {
         }
     }
 
+    component ActionTile: Hit {
+        id: tile
+        required property var modelData
+        readonly property bool choice: modelData.kind==="choice"
+        readonly property bool info: modelData.kind==="info"
+        readonly property int selectedOption: modelData.choices.indexOf(modelData.value)
+        readonly property string detail: choice && selectedOption>=0 ? modelData.labels[selectedOption] || modelData.value :
+            info ? modelData.value || qsTr("Unavailable") : modelData.hint
+        objectName: "row-"+modelData.id
+        Accessible.name: modelData.title
+        Accessible.description: detail
+        Layout.fillWidth: true
+        Layout.preferredWidth: 200
+        Layout.fillHeight: true
+        implicitHeight: captions.implicitHeight+72
+        focusPolicy: info ? Qt.NoFocus : Qt.StrongFocus
+        hoverEnabled: !info
+        Component.onCompleted: win.focusTarget(tile,modelData.id)
+        onClicked: {
+            if (choice) { picker.rowData = modelData; picker.open() }
+            else if (!info) win.change(modelData,"")
+        }
+        background: Rectangle {
+            color: tile.hovered ? win.hover : win.panel
+            radius: win.curve
+            border.color: tile.visualFocus || tile.hovered ? win.accent : win.edge
+        }
+        RowLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 17
+            y: 15
+            Glyph { name: Glyphs.symbolFor(tile.modelData); ink: win.accent; side: 23 }
+            Item { Layout.fillWidth: true }
+            Glyph { visible: !tile.info; name: tile.choice ? "down" : "open"; ink: win.soft; side: 16 }
+        }
+        Column {
+            id: captions
+            anchors.left: parent.left; anchors.right: parent.right
+            anchors.margins: 17
+            y: 53
+            spacing: 5
+            Caption { width: parent.width; font.bold: true; text: tile.modelData.title; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            Caption {
+                width: parent.width
+                text: tile.detail
+                visible: !!text
+                color: tile.choice ? win.accent : win.soft
+                font.pixelSize: win.fs-2
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+        }
+    }
+
     component Setting: Hit {
         id: line
         required property int index
@@ -844,6 +987,7 @@ ApplicationWindow {
             && width >= win.fs*47 && dataRow.labels.every(label => label.length <= 13)
         readonly property bool interactive: !inlineOptions && kind !== "info" && kind !== "meter" && kind !== "slider"
         objectName: "row-"+dataRow.id
+        Component.onCompleted: win.focusTarget(line,dataRow.id)
         implicitHeight: Math.max(win.fs+44,rowText.implicitHeight+24,shownValue.visible ? shownValue.implicitHeight+24 : 0)
         focusPolicy: interactive || activeFocus ? Qt.StrongFocus : Qt.NoFocus
         hoverEnabled: interactive
@@ -1204,6 +1348,7 @@ ApplicationWindow {
                     Repeater {
                         model: [[qsTr("Search settings"),"/   Ctrl+F"],[qsTr("Switch section"),"Ctrl+↑ / ↓"],[qsTr("All themes"),"Ctrl+T"],[qsTr("Preview themes"),"Ctrl+← / →"],
                                 [qsTr("Wallpapers"),"Ctrl+B"],[qsTr("Manage appearance"),"Ctrl+M"],
+                                [qsTr("Scroll in Store"),"PgUp / PgDown"],[qsTr("Discover in Store"),"Ctrl+0"],[qsTr("Back in Store"),"Alt+←"],
                                 [qsTr("Store tabs"),"Ctrl+1 / 2 / 3"],[qsTr("Community plugins"),"Ctrl+4"],
                                 [qsTr("Search store"),"Ctrl+L"],[qsTr("Listing details"),"Ctrl+I"],
                                 [qsTr("Refresh"),"Ctrl+R"],[qsTr("Move focus"),"Tab"],[qsTr("Select"),"Space / Enter"],

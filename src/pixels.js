@@ -2,6 +2,24 @@
 
 // One shared sprite sheet. Dots are transparent. Letters map to theme colors in PixelIcon.
 var art = {
+    overview: [
+        ".......ff.......",
+        "......frrf......",
+        ".....frrrrf.ff..",
+        "....frrrrrrfsf..",
+        "...frrryyrrrsf..",
+        "..frryyyyyyrrf..",
+        ".frryyyyyyyyrrf.",
+        "frryaaaaaaaayrrf",
+        ".sfaaaaaaaaaafs.",
+        "..fafffaafffaf..",
+        "..fafcpfafppaf..",
+        "..fafffaafpyaf..",
+        "..faaaaaafppaf..",
+        "..ffffffsfffff..",
+        ".gggggggggggggg.",
+        "................"
+    ],
     store: [
         "................",
         "..ffffffffffff..",

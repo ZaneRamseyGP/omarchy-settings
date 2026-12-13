@@ -87,10 +87,8 @@ void backgrounds(Page &p, const QString &name, const QString &fallback) {
     },{}};
 }
 
-void appearance(Page &p) {
+QString activeTheme(const QString &root, const QStringList &installed) {
     auto current = readFile(currentDir() + "/theme.name");
-    auto installed = lines(oma("theme list --folders"));
-    const QString root = qEnvironmentVariable("OMARCHY_PATH", "/usr/share/omarchy");
     if (current.isEmpty()) {
         auto colors = readFile(currentDir()+"/theme/colors.toml");
         for (const auto &name : installed) {
@@ -100,6 +98,13 @@ void appearance(Page &p) {
             }
         }
     }
+    return current;
+}
+
+void appearance(Page &p) {
+    auto installed = lines(oma("theme list --folders"));
+    const QString root = qEnvironmentVariable("OMARCHY_PATH", "/usr/share/omarchy");
+    const auto current = activeTheme(root,installed);
     QStringList displayOrder;
     for (const auto &name : QStringList{current, "tokyo-night", "catppuccin", "gruvbox", "nord", "everforest"} + installed) {
         static const QRegularExpression valid("^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$");
@@ -227,6 +232,29 @@ void windows(Page &p) {
     p.open("look", tr("Hyprland appearance"), "looknfeel.lua", oma("launch editor") + Args{QDir::homePath()+"/.config/hypr/looknfeel.lua"}, {}, true);
 }
 
+void radioControl(Page &p) {
+    auto radio = get({"nmcli","radio","wifi"});
+    p.toggle("wifi","Wi-Fi",{},radio.isEmpty() ? QString() : state(radio=="enabled"),{"nmcli","radio","wifi"},
+             tr("Changing Wi-Fi can disconnect an active network."));
+}
+
+void dndControl(Page &p) {
+    p.toggle("dnd",tr("Do not disturb"),tr("Silence incoming notifications"),get(oma("shell notifications isDnd")),
+             oma("shell notifications setDnd"));
+}
+
+void awakeControl(Page &p) {
+    p.toggle("awake",tr("Stay awake"),tr("Pause automatic locking and the screensaver"),
+             state(QFileInfo::exists(currentDir()+"/../indicators/stay-awake")),oma("toggle idle"),
+             tr("Stay awake prevents automatic locking while enabled."));
+}
+
+void brightnessControl(Page &p) {
+    const auto brightness = get({"brightnessctl","-m","-c","backlight","info"}).section(',',3,3).remove('%');
+    p.slider("brightness",tr("Brightness"),{},brightness.isEmpty() ? -1 : brightness.toInt(),
+             {"brightnessctl","-c","backlight","set"}, 5);
+}
+
 void displays(Page &p) {
     const auto monitors = QJsonDocument::fromJson(get({"hyprctl","-j","monitors"}).toUtf8()).array();
     for (auto entry : monitors) {
@@ -263,9 +291,7 @@ void displays(Page &p) {
     p.group(tr("Screen"));
     if (monitors.isEmpty())
         p.info(tr("Displays"), tr("No active Hyprland output"));
-    const auto brightness = get({"brightnessctl","-m","-c","backlight","info"}).section(',',3,3).remove('%');
-    p.slider("brightness",tr("Brightness"),{},brightness.isEmpty() ? -1 : brightness.toInt(),
-             {"brightnessctl","-c","backlight","set"}, 5);
+    brightnessControl(p);
     auto night = QJsonDocument::fromJson(get(oma("toggle nightlight --status")).toUtf8()).object();
     if (!monitors.isEmpty() && night["enabled"].isBool()) {
         p.row("night", tr("Night light"), tr("Warm the screen after dark"), "toggle", state(night["enabled"].toBool()));
@@ -316,9 +342,7 @@ void sound(Page &p) {
 
 void network(Page &p) {
     p.group(tr("Connections"));
-    auto radio = get({"nmcli","radio","wifi"});
-    p.toggle("wifi","Wi-Fi",{},radio.isEmpty() ? QString() : state(radio=="enabled"),{"nmcli","radio","wifi"},
-             tr("Changing Wi-Fi can disconnect an active network."));
+    radioControl(p);
     for (const auto &line : lines({"nmcli","-t","-e","no","-f","DEVICE,TYPE,CONNECTION","device"})) {
         auto kind = line.section(':',1,1);
         if (kind=="wifi" || kind=="ethernet" || kind=="wireguard" || kind=="tun")
@@ -400,10 +424,29 @@ void power(Page &p) {
              oma("powerprofiles set autodetect"));
     p.open("energy",tr("Battery and power controls"),{},panel("power"));
     p.group(tr("Idle and lock"));
-    p.toggle("awake",tr("Stay awake"),tr("Pause automatic locking and the screensaver"),
-             state(QFileInfo::exists(currentDir()+"/../indicators/stay-awake")),oma("toggle idle"),
-             tr("Stay awake prevents automatic locking while enabled."));
+    awakeControl(p);
     idleControls(p);
+}
+
+void overview(Page &p) {
+    const auto root = QStorageInfo::root();
+    const auto path = qEnvironmentVariable("OMARCHY_PATH","/usr/share/omarchy");
+    const auto name = activeTheme(path,QDir(path+"/themes").entryList(QDir::Dirs | QDir::NoDotAndDotDot));
+    auto image = currentWallpaper();
+    if (image.isEmpty() && !name.isEmpty() && !name.startsWith('.') && !name.contains('/'))
+        image = themeImage(name,path+"/themes/"+name);
+    p.appearance = {{"image",QUrl::fromLocalFile(image).toString()},
+                    {"name",name.isEmpty() ? tr("Appearance") : pretty(name)},
+                    {"layout",get(oma("hyprland workspace layout default"))}};
+    if (root.isValid() && root.bytesTotal()>0) {
+        p.appearance["free"] = QLocale().formattedDataSize(root.bytesAvailable());
+        p.appearance["usage"] = 1.0-double(root.bytesAvailable())/root.bytesTotal();
+    }
+    p.group(tr("Quick controls"));
+    radioControl(p);
+    dndControl(p);
+    awakeControl(p);
+    brightnessControl(p);
 }
 
 void store(Page &p) {
@@ -431,8 +474,7 @@ void apps(Page &p) {
 
 void notifications(Page &p) {
     p.group(tr("Notifications"));
-    p.toggle("dnd",tr("Do not disturb"),tr("Silence incoming notifications"),get(oma("shell notifications isDnd")),
-             oma("shell notifications setDnd"));
+    dndControl(p);
     p.open("history",tr("Notification history"),{},oma("shell notifications showHistory"));
     p.group(tr("Reminders"));
     p.open("reminders",tr("Show reminders"),{},oma("reminder show"));
@@ -525,7 +567,7 @@ void more(Page &p) {
 
 using Builder = void (*)(Page &);
 const QList<QPair<QString,Builder>> builders{
-    {"appearance",appearance},{"desktop",desktop},{"windows",windows},{"notifications",notifications},
+    {"overview",overview},{"appearance",appearance},{"desktop",desktop},{"windows",windows},{"notifications",notifications},
     {"network",network},{"devices",devices},{"displays",displays},{"sound",sound},{"input",input},{"power",power},
     {"store",store},{"apps",apps},{"security",security},{"region",region},{"storage",storage},{"accessibility",accessibility},{"system",systemPage},{"more",more}
 };

@@ -21,6 +21,10 @@ function symbolFor(row) {
 }
 
 var paths = {
+    expand: "M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5",
+    overview: "M2 11L12 3l10 8M5 9v12h5v-7h4v7h5V9",
+    compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16.5 7.5L14 14l-6.5 2.5L10 10Z",
+    puzzle: "M4 4h6a2.5 2.5 0 1 1 5 0h5v6a2.5 2.5 0 1 1 0 5v5h-6a2.5 2.5 0 1 0-5 0H4v-5a2.5 2.5 0 1 0 0-5Z",
     store: "M4 10v11h16V10M2 9l3-6h14l3 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0M7 9l2-6m3 6V3m5 6-2-6M10 21v-6h4v6",
     brand: "M1 10V1h9v3H4v6zM14 23H1V13h3v7h10zM13 1h10v22h-6v-3h3V4h-7zM7 6h11v12H7z",
     appearance: "M12 3a9 9 0 1 0 0 18c3 0 0-4 2-5s7 1 7-5a9 9 0 0 0-9-8Z M7 11v.6M10 7v.6M15 7v.6M18 11v.6",

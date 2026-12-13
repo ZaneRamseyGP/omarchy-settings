@@ -24,7 +24,7 @@ int main(int argc, char *argv[]) {
 
     if (headless)
         return cli(app.arguments().mid(1));
-    auto start = app.arguments().value(2,"appearance");
+    auto start = app.arguments().value(2,"overview");
     if (!pageIds().contains(start))
         return 1;
 

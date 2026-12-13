@@ -8,11 +8,23 @@ Item {
     required property string initial
     readonly property var catalog: backend.store
     readonly property int fs: app.fs
-    readonly property bool narrow: width < fs*45
+    readonly property int gutter: Math.max(width < 720 ? 18 : 36,(width-1120)/2)
+    readonly property int inner: width-2*gutter
+    readonly property bool narrow: inner < fs*64
+    readonly property bool home: tab==="discover" && !query.text.trim()
+    readonly property bool detail: !!selection.key
+    readonly property bool browsing: !detail && !home
+    readonly property var tabs: [["discover",qsTr("Discover"),"compass"],["apps",qsTr("Apps"),"apps"],
+                                 ["plugins",qsTr("Plugins"),"puzzle"],["themes",qsTr("Themes"),"appearance"]]
+    property var previousFocus: null
+    property var relatedHistory: []
+    property var trail: []
+    property real restoreY: 0
+    property string zoomImage: ""
     readonly property bool typing: query.activeFocus
-    readonly property bool modalOpen: details.visible || categories.popup.visible
+    readonly property bool modalOpen: categories.popup.visible || lightbox.visible
     property string tab: initial
-    property string filter: "all"
+    property string filter: initial==="plugins" ? "builtin" : "all"
     property string category: ""
     property int limit: 48
     property var selection: ({})
@@ -20,7 +32,7 @@ Item {
     readonly property bool themes: tab === "themes"
     readonly property bool plugins: tab === "plugins"
     readonly property bool remote: themes || (plugins && filter !== "builtin" && filter !== "installed")
-    readonly property string section: plugins ? (remote ? "community" : filter==="installed" ? "local" : "builtin") : tab
+    readonly property string section: plugins ? (remote ? "community" : filter==="installed" ? "local" : "builtin") : themes ? "themes" : "apps"
     readonly property var filters: themes ? [["all",qsTr("Community")],["installed",qsTr("On disk")]]
         : plugins ? [["builtin",qsTr("Built-in")],["reviewed",qsTr("Verified snapshot")],["other",qsTr("Unverified")],["installed",qsTr("Installed")]]
         : [["all",qsTr("All")],["omarchy","Omarchy"],["arch","Arch Linux"],["installed",qsTr("Installed")]]
@@ -29,7 +41,14 @@ Item {
     function update() {
         const oldY = grid.contentY
         results = catalog.search(query.text.trim(),filter,category,limit)
-        grid.contentY = Math.max(0,Math.min(oldY,grid.contentHeight-grid.height))
+        if (!catalog.busy && restoreY > 0) {
+            const y = restoreY
+            restoreY = 0
+            Qt.callLater(() => {
+                const target = home ? discover : grid
+                target.contentY = Math.min(y,Math.max(0,target.contentHeight-target.height))
+            })
+        } else grid.contentY = Math.max(0,Math.min(oldY,grid.contentHeight-grid.height))
     }
     function reset() {
         limit = 48
@@ -39,16 +58,64 @@ Item {
     function clearSearch() {
         if (!query.text && !typing) return false
         query.clear()
-        grid.forceActiveFocus()
+        store.forceActiveFocus()
         return true
     }
+    function enlarge(url) {
+        zoomImage = url
+        lightbox.open()
+    }
+    function pageBy(direction) {
+        const scroller = home ? discover : grid
+        scroller.contentY = Math.max(0,Math.min(scroller.contentHeight-scroller.height,
+                                      scroller.contentY+direction*scroller.height*0.85))
+    }
     function reload(refresh) { catalog.load(section,refresh) }
-    function choose(which,scope) {
+    function find() {
+        if (detail) closeDetail()
+        query.forceActiveFocus()
+        query.selectAll()
+    }
+    function closeDetail() {
+        relatedHistory = []
+        selection = {}
+        if (previousFocus && previousFocus.visible) previousFocus.forceActiveFocus()
+        else store.forceActiveFocus()
+    }
+    function back() {
+        if (relatedHistory.length) {
+            selection = catalog.lookup(relatedHistory[relatedHistory.length-1])
+            relatedHistory = relatedHistory.slice(0,-1)
+            return
+        }
+        if (detail) { closeDetail(); return }
+        if (clearSearch()) return
+        if (trail.length) {
+            const last = trail[trail.length-1]
+            trail = trail.slice(0,-1)
+            choose(last.tab,last.scope,last.category)
+            restoreY = last.y
+            if (!catalog.busy) update()
+        } else if (tab!=="discover" && initial==="discover") choose("discover","all")
+        else app.go(app.returnSection)
+    }
+    function visit(which,scope,group) {
+        trail = trail.concat([{tab:tab,scope:filter,category:category,y:home ? discover.contentY : grid.contentY}])
+        choose(which,scope,group)
+    }
+    function navigate(which) {
+        trail = []
+        choose(which,which==="plugins" ? "builtin" : "all")
+    }
+    function choose(which,scope,group) {
+        if (detail) closeDetail()
+        restoreY = 0
         const before = section
-        if (tab !== which) query.clear()
+        if (tab !== which || which==="discover") query.clear()
         tab = which
         filter = scope
-        category = ""
+        category = group || ""
+        if (which==="discover") discover.contentY = 0
         if (before !== section) reload(false)
         reset()
     }
@@ -62,24 +129,35 @@ Item {
     }
     function inspect(item) {
         if (!item) return
+        if (detail) relatedHistory = relatedHistory.concat([selection.key])
+        else previousFocus = app.activeFocusItem
         selection = item
-        details.open()
+        page.forceActiveFocus()
     }
     Component.onCompleted: reload(false)
     Connections {
         target: store.catalog
         function onChanged() {
-            if (!store.catalog.busy && store.category && !store.catalog.categories.includes(store.category))
+            if (!store.catalog.busy && store.category && !Array.from(store.catalog.categories).includes(store.category))
                 store.category = ""
             store.update()
+            if (!store.catalog.busy && store.detail) {
+                const refreshed = store.catalog.lookup(store.selection.key)
+                if (refreshed.key) store.selection = refreshed
+                else store.closeDetail()
+            }
         }
     }
-    Shortcut { sequence: "Ctrl+1"; enabled: store.visible && !store.app.modalOpen; onActivated: store.choose("apps","all") }
-    Shortcut { sequence: "Ctrl+2"; enabled: store.visible && !store.app.modalOpen; onActivated: store.choose("plugins","builtin") }
-    Shortcut { sequence: "Ctrl+3"; enabled: store.visible && !store.app.modalOpen; onActivated: store.choose("themes","all") }
+    Shortcut { sequence: "Alt+Left"; enabled: store.visible && !store.app.modalOpen; onActivated: store.back() }
+    Shortcut { sequence: "PgDown"; enabled: store.visible && !store.app.modalOpen && !store.detail; onActivated: store.pageBy(1) }
+    Shortcut { sequence: "PgUp"; enabled: store.visible && !store.app.modalOpen && !store.detail; onActivated: store.pageBy(-1) }
+    Shortcut { sequence: "Ctrl+0"; enabled: store.visible && !store.app.modalOpen; onActivated: store.navigate("discover") }
+    Shortcut { sequence: "Ctrl+1"; enabled: store.visible && !store.app.modalOpen; onActivated: store.navigate("apps") }
+    Shortcut { sequence: "Ctrl+2"; enabled: store.visible && !store.app.modalOpen; onActivated: store.navigate("plugins") }
+    Shortcut { sequence: "Ctrl+3"; enabled: store.visible && !store.app.modalOpen; onActivated: store.navigate("themes") }
     Shortcut { sequence: "Ctrl+4"; enabled: store.visible && !store.app.modalOpen; onActivated: store.choose("plugins","reviewed") }
-    Shortcut { sequence: "Ctrl+I"; enabled: store.visible && !store.app.modalOpen; onActivated: store.inspect(store.results.items[Math.max(0,grid.currentIndex)]) }
-    Shortcut { sequence: "Ctrl+L"; enabled: store.visible && !store.app.modalOpen; onActivated: { query.forceActiveFocus(); query.selectAll() } }
+    Shortcut { sequence: "Ctrl+I"; enabled: !store.detail && store.visible && !store.app.modalOpen; onActivated: store.inspect(store.results.items[Math.max(0,grid.currentIndex)]) }
+    Shortcut { sequence: "Ctrl+L"; enabled: store.visible && !store.app.modalOpen; onActivated: store.find() }
 
     component Type: Text {
         font.family: store.app.mono
@@ -120,40 +198,43 @@ Item {
             color: action.primary ? action.line ? store.app.accent : store.app.accentInk : store.app.fg
         }
     }
-    Column {
-        id: controls
+    Rectangle {
+        id: header
         width: parent.width
-        spacing: store.height < 420 ? 5 : 12
-        GridLayout {
-            width: parent.width
-            columns: width < store.fs*32 ? 1 : 2
-            rowSpacing: 5
-            Item {
-                Layout.fillWidth: true
-                implicitWidth: tabs.implicitWidth
-                implicitHeight: tabs.height
-                Rectangle { width: parent.width; height: 1; anchors.bottom: parent.bottom; color: store.app.edge }
+        color: store.app.surface
+        height: store.narrow ? store.fs*2+84 : store.fs+64
+        Rectangle { width: parent.width; height: 1; color: store.app.edge; anchors.bottom: parent.bottom }
+        RowLayout {
+            x: store.gutter
+            width: store.inner
+            height: store.narrow ? store.fs+39 : parent.height
+            spacing: store.narrow ? 7 : 15
+            Action {
+                objectName: "leaveStore"
+                id: leaveStore
+                property string backText: store.inner > 560 ? qsTr("Settings") : ""
+                Accessible.name: qsTr("Back to Settings")
+                implicitWidth: label.implicitWidth+39
+                onClicked: store.app.go(store.app.returnSection)
                 Row {
-                    id: tabs
-                    Repeater {
-                        model: [["apps",qsTr("Apps")],["plugins",qsTr("Plugins")],["themes",qsTr("Themes")]]
-                        delegate: Action {
-                            required property var modelData
-                            objectName: "store-"+modelData[0]
-                            line: true
-                            implicitHeight: store.fs+26
-                            primary: store.tab === modelData[0]
-                            text: modelData[1]
-                            Accessible.role: Accessible.PageTab
-                            Accessible.selected: primary
-                            onClicked: store.choose(modelData[0],modelData[0]==="plugins" ? "builtin" : "all")
-                        }
-                    }
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Glyph { name: "next"; rotation: store.app.rtl ? 0 : 180; side: 16; ink: store.app.soft; anchors.verticalCenter: parent.verticalCenter }
+                    Type { id: label; text: leaveStore.backText; color: store.app.soft }
                 }
             }
+            Rectangle { implicitHeight: 26; implicitWidth: 1; color: store.app.edge }
+            PixelIcon {
+                name: "store"; colors: store.app.colors; ink: store.app.strong; paper: store.app.surface; accent: store.app.accent
+                scaleFactor: 2; Layout.preferredWidth: 32; Layout.preferredHeight: 32
+            }
+            Type { text: qsTr("Store"); font.bold: true; font.pixelSize: store.fs+6; color: store.app.strong }
+            Item { id: tabSlot; visible: !store.narrow; Layout.preferredWidth: nav.implicitWidth; Layout.fillHeight: true }
+            Item { Layout.fillWidth: true; visible: !store.narrow }
             Rectangle {
-                Layout.fillWidth: parent.columns === 1
-                implicitWidth: Math.min(store.width*0.42,310)
+                Layout.fillWidth: true
+                Layout.maximumWidth: 360
+                implicitWidth: 160
                 implicitHeight: store.fs+23
                 color: store.app.surface
                 border.color: query.activeFocus ? store.app.accent : store.app.edge
@@ -173,7 +254,7 @@ Item {
                     verticalAlignment: TextInput.AlignVCenter
                     Accessible.name: store.themes ? qsTr("Find a theme") : store.plugins ? qsTr("Find a plugin") : qsTr("Find an app")
                     Type { anchors.fill: parent; visible: !query.text; color: store.app.soft; text: query.Accessible.name }
-                    onTextChanged: store.reset()
+                    onTextChanged: { if (store.detail) store.closeDetail(); store.reset() }
                     onAccepted: store.inspect(store.results.items[0])
                 }
                 Action {
@@ -186,10 +267,78 @@ Item {
                     Glyph { anchors.centerIn: parent; side: 14; name: "close"; ink: store.app.fg }
                 }
             }
+            Action {
+                implicitWidth: 35
+                Accessible.name: qsTr("Refresh")
+                enabled: !store.catalog.busy
+                onClicked: store.reload(true)
+                Glyph { anchors.centerIn: parent; name: "reload"; ink: store.app.soft }
+            }
         }
+        Row {
+            id: nav
+            parent: store.narrow ? header : tabSlot
+            height: store.narrow ? store.fs+45 : tabSlot.height
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            Repeater {
+                model: store.tabs
+                delegate: Action {
+                    id: tabButton
+                    required property var modelData
+                    objectName: "store-"+modelData[0]
+                    line: true
+                    implicitHeight: nav.height
+                    implicitWidth: store.narrow ? Math.floor(store.inner/4) : tabTitle.implicitWidth+50
+                    primary: store.tab === modelData[0]
+                    Accessible.name: modelData[1]
+                    Accessible.role: Accessible.PageTab
+                    Accessible.selected: primary
+                    onClicked: store.navigate(modelData[0])
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 7
+                        Glyph { visible: store.inner > store.fs*38; name: tabButton.modelData[2]; side: 17; ink: tabTitle.color; anchors.verticalCenter: parent.verticalCenter }
+                        Type {
+                            id: tabTitle
+                            font.pixelSize: store.fs
+                            text: tabButton.modelData[1]
+                            width: store.narrow ? Math.min(implicitWidth,tabButton.width-8-(store.inner > store.fs*38 ? 24 : 0)) : implicitWidth
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 10
+                            font.bold: tabButton.primary
+                            color: tabButton.primary ? store.app.accent : store.app.soft
+                        }
+                    }
+                }
+            }
+        }
+    }
+    StoreDiscover {
+        id: discover
+        storeView: store
+        visible: store.home && !store.detail
+        anchors.top: header.bottom
+        anchors.bottom: parent.bottom
+        width: parent.width
+    }
+    Column {
+        id: controls
+        visible: store.browsing
+        x: store.gutter
+        width: store.inner
+        anchors.top: header.bottom
+        anchors.topMargin: 14
+        spacing: store.height < 520 ? 5 : 12
         Flow {
             width: parent.width
             spacing: 4
+            Action {
+                visible: store.trail.length>0 || store.initial!=="discover"
+                objectName: "collectionBack"
+                text: qsTr("Back")
+                onClicked: store.back()
+            }
             Repeater {
                 model: store.filters
                 delegate: Action {
@@ -241,70 +390,17 @@ Item {
         }
     }
 
-    function pluginIcon(id) {
-        const groups = {
-            sound: ["audio","media","microphone","mv7plus"],
-            network: ["network","speedtest","tailscale","wifiqr","remote-session"],
-            devices: ["bluetooth","camera"], input: ["keyboard-layout","clipboard","emojis"],
-            notifications: ["clock","notifications","reminders","elsewhen","weather","indicators"],
-            windows: ["active-window","workspaces","spacer"], power: ["idle","power","battery"],
-            security: ["lock","polkit","fingerprint"], system: ["agents","local-models","system-update"],
-            storage: ["dropbox","disk-speedtest"], displays: ["monitor","nightlight","osd"],
-            appearance: ["image-picker","background","dev-gallery"]
-        }
-        for (const icon in groups)
-            if (groups[icon].includes(id?.split(".").pop())) return icon
-        return "desktop"
-    }
-    component Art: Item {
-        id: art
-        required property var entry
-        PixelIcon {
-            id: fallback
-            name: art.entry.icon || (store.themes ? "appearance" : store.pluginIcon(art.entry.id))
-            colors: store.app.colors
-            ink: store.app.strong
-            paper: store.app.surface
-            accent: store.app.accent
-            scaleFactor: 3
-            anchors.centerIn: parent
-            visible: !nativeIcon.visible && cover.status !== Image.Ready
-        }
-        Button {
-            id: nativeIcon
-            anchors.centerIn: parent
-            visible: store.tab==="apps"
-            focusPolicy: Qt.NoFocus
-            enabled: false
-            flat: true
-            background: Item {}
-            icon.name: visible ? art.entry.id || "" : ""
-            icon.source: fallback.source
-            icon.color: "transparent"
-            icon.width: 46
-            icon.height: 46
-            display: AbstractButton.IconOnly
-        }
-        Image {
-            id: cover
-            anchors.fill: parent
-            clip: true
-            source: art.visible ? art.entry.image || "" : ""
-            sourceSize.width: 720
-            asynchronous: true
-            fillMode: store.themes ? Image.PreserveAspectCrop : Image.PreserveAspectFit
-        }
-    }
-
     GridView {
         id: grid
         objectName: "storeGrid"
+        visible: store.browsing
+        anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: controls.bottom
         anchors.topMargin: 14
         anchors.bottom: parent.bottom
-        width: parent.width+gap
+        width: store.inner+gap
         readonly property int gap: 12
-        readonly property int columns: Math.max(1,Math.min(store.themes ? 3 : 2,Math.floor(width/(store.fs*(store.themes ? 17 : 22)))))
+        readonly property int columns: Math.max(1,Math.min(store.themes ? 4 : 3,Math.floor(width/(store.fs*(store.themes ? 17 : 22)))))
         cellWidth: Math.floor(width/columns)
         readonly property int imageHeight: store.gallery ? Math.round((cellWidth-gap)*(store.themes ? 0.5625 : 0.40)) : 0
         cellHeight: imageHeight+(store.themes ? store.fs*2+52 : store.fs*5+77)
@@ -348,7 +444,10 @@ Item {
             Accessible.name: modelData.name+" · "+store.sourceLabel(modelData)
             onClicked: store.inspect(modelData)
             Keys.onReturnPressed: store.inspect(modelData)
-            onVisualFocusChanged: if (visualFocus) grid.positionViewAtIndex(index,GridView.Contain)
+            onVisualFocusChanged: if (visualFocus) {
+                grid.currentIndex = index
+                grid.positionViewAtIndex(index,GridView.Contain)
+            }
             background: Rectangle {
                 radius: store.app.curve
                 color: card.hovered ? store.app.hover : store.app.panel
@@ -362,8 +461,9 @@ Item {
                 height: grid.imageHeight
                 color: store.app.surface
             }
-            Art {
+            StoreArt {
                 id: art
+                app: store.app
                 entry: card.modelData
                 x: store.gallery ? 2 : store.app.rtl ? card.width-72 : 14
                 y: store.gallery ? 2 : 12
@@ -429,101 +529,42 @@ Item {
         }
     }
     Popup {
-        id: details
-        objectName: "storeDetails"
+        id: lightbox
         anchors.centerIn: Overlay.overlay
-        width: Math.min(store.app.width-44,580)
-        height: Math.min(store.app.height-44,detailBody.implicitHeight+44)
         modal: true
         focus: true
-        padding: 22
-        onOpened: { detailScroll.contentY = 0; cancel.forceActiveFocus() }
-        background: Rectangle { color: store.app.bg; radius: store.app.curve; border.color: store.app.accent; border.width: 2 }
-        Overlay.modal: Rectangle { color: "#99000000" }
-        contentItem: Flickable {
-            id: detailScroll
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            contentHeight: detailBody.implicitHeight
-            ScrollBar.vertical: ScrollBar {}
-            Column {
-                id: detailBody
-                width: parent.width
-                spacing: 15
-                LayoutMirroring.enabled: store.app.rtl
-                LayoutMirroring.childrenInherit: true
-                Type { width: parent.width; color: store.app.accent; text: store.sourceLabel(store.selection) }
-                Type { width: parent.width; font.bold: true; font.pixelSize: store.fs+7; text: store.selection.name || ""; wrapMode: Text.Wrap }
-                Art {
-                    width: parent.width
-                    height: Math.min(250,width*0.5625)
-                    visible: !!store.selection.image
-                    entry: store.selection
-                }
-                Type {
-                    visible: !!text
-                    width: parent.width
-                    text: store.selection.description || ""
-                    wrapMode: Text.Wrap
-                }
-                Type {
-                    width: parent.width
-                    color: store.app.soft
-                    wrapMode: Text.Wrap
-                    text: store.selection.repo || [store.tab==="apps" ? store.selection.source+"/"+store.selection.id : store.selection.id,
-                            store.selection.localVersion || store.selection.version,store.selection.size].filter(Boolean).join("  ·  ")
-                }
-                Type {
-                    width: parent.width
-                    visible: !!text
-                    wrapMode: Text.Wrap
-                    text: store.themes ? store.selection.installed ? qsTr("This folder is already in use. Your files will be kept.")
-                                    : qsTr("Community theme. Review the source before adding it. Your desktop stays unchanged until you apply it.")
-                          : store.plugins ? store.selection.installed ? qsTr("Manage plugins in the Omarchy menu.")
-                                    : (store.selection.sha ? qsTr("The directory verified revision %1.").arg(store.selection.sha.slice(0,10))+" " : "")
-                                      + qsTr("Plugins run with your account’s permissions. Omarchy downloads the latest code, which can change. Review it before enabling.")
-                          : qsTr("Review the package transaction and confirm in the terminal.")
-                }
-                Flow {
-                    width: parent.width
-                    spacing: 8
-                    Action { id: cancel; text: qsTr("Close"); onClicked: details.close() }
-                    Action {
-                        visible: !!store.selection.repo
-                        text: qsTr("View source")
-                        onClicked: Qt.openUrlExternally(store.selection.repo)
-                    }
-                    Action {
-                        visible: !!store.selection.sha
-                        text: qsTr("Verified snapshot")
-                        onClicked: Qt.openUrlExternally(store.selection.repo+"/tree/"+store.selection.sha)
-                    }
-                    Repeater {
-                        model: store.selection.managed ? [["update",qsTr("Update")],["remove",qsTr("Remove")]] : []
-                        delegate: Action {
-                            required property var modelData
-                            text: modelData[1]
-                            enabled: !store.catalog.busy
-                            onClicked: {
-                                details.close()
-                                store.catalog.activate(store.selection.key,true,modelData[0])
-                            }
-                        }
-                    }
-                    Action {
-                        primary: true
-                        enabled: !store.catalog.busy
-                        objectName: "storeAction"
-                        text: store.themes ? store.selection.installed ? qsTr("Appearance") : qsTr("Add theme")
-                            : store.selection.installed ? store.plugins ? qsTr("Manage") : qsTr("Remove") : qsTr("Install")
-                        onClicked: {
-                            details.close()
-                            if (store.themes && store.selection.installed) store.app.go("appearance")
-                            else store.catalog.activate(store.selection.key,!!store.selection.installed,"")
-                        }
-                    }
-                }
+        padding: 10
+        width: store.width-32
+        height: store.height-32
+        background: Rectangle { color: store.app.surface; border.color: store.app.edge; radius: store.app.curve }
+        Overlay.modal: Rectangle { color: "#bb000000" }
+        onClosed: store.zoomImage = ""
+        contentItem: Item {
+            Image {
+                anchors.fill: parent
+                anchors.topMargin: dismiss.height+6
+                source: store.zoomImage
+                sourceSize.width: 1800
+                asynchronous: true
+                fillMode: Image.PreserveAspectFit
             }
+            Action {
+                id: dismiss
+                anchors.right: parent.right
+                text: qsTr("Close")
+                onClicked: lightbox.close()
+            }
+        }
+    }
+    Loader {
+        id: page
+        anchors.top: header.bottom
+        anchors.bottom: parent.bottom
+        width: parent.width
+        active: store.detail
+        sourceComponent: StoreDetail {
+            storeView: store
+            entry: store.selection
         }
     }
 }
