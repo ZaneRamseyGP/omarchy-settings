@@ -45,7 +45,7 @@ Item {
     }
     component Type: Text {
         color: detail.app.strong
-        font.family: detail.app.mono
+        font.family: detail.app.uiFont
         font.pixelSize: detail.fs
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -63,7 +63,7 @@ Item {
         background: Rectangle {
             color: button.primary ? detail.app.accent : button.hovered ? detail.app.hover : button.back ? "transparent" : detail.app.panel
             border.color: button.visualFocus ? detail.app.strong : button.primary || button.back ? "transparent" : detail.app.edge
-            radius: Math.min(5,detail.app.curve)
+            radius: Math.min(11,detail.app.curve)
         }
         Row {
             anchors.centerIn: parent
@@ -95,6 +95,7 @@ Item {
     }
     Flickable {
         id: view
+        WheelScroll { flickable: view }
         anchors.top: back.bottom
         anchors.topMargin: 8
         anchors.bottom: parent.bottom
@@ -268,7 +269,7 @@ Item {
                                 anchors.margins: 10
                                 width: 32; height: 32
                                 color: detail.app.surface
-                                radius: Math.min(4,detail.app.curve)
+                                radius: Math.min(11,detail.app.curve)
                                 Glyph { anchors.centerIn: parent; name: "expand"; ink: detail.app.accent; side: 16 }
                             }
                         }

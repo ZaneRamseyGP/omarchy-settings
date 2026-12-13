@@ -113,14 +113,19 @@ void Backend::refresh() {
     const int generation = ++m_generation;
     m_loading = true;
     emit loadingChanged();
-    background<QPair<Page,int>>(this, [id=m_current,loader=m_loader] {
-        return qMakePair(loader(id),baseSize());
-    }, [this,generation](QPair<Page,int> loaded) {
+    struct Snapshot { Page page; int size; QString wallpaper; };
+    background<Snapshot>(this, [id=m_current,loader=m_loader] {
+        auto page = loader(id);
+        auto wallpaper = page.appearance.value("image").toString();
+        return Snapshot{page,baseSize(),wallpaper.isEmpty() ? wallpaperUrl() : wallpaper};
+    }, [this,generation](Snapshot loaded) {
         if (generation != m_generation)
             return;
-        const bool changed = loaded.first.data() != m_page.data() || loaded.second != m_size;
-        m_page = loaded.first;
-        m_size = loaded.second;
+        const bool changed = loaded.page.data() != m_page.data() || loaded.size != m_size ||
+                             loaded.wallpaper != m_wallpaper;
+        m_page = loaded.page;
+        m_size = loaded.size;
+        m_wallpaper = loaded.wallpaper;
         m_loading = false;
         watch();
         if (changed)

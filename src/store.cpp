@@ -12,6 +12,7 @@
 #include <QSet>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QUrl>
 #include <QtConcurrentRun>
 
 namespace {
@@ -123,28 +124,28 @@ Listing apps() {
     const auto office = tr("Productivity"), media = tr("Media"), creative = tr("Design");
     const auto dev = tr("Development"), web = tr("Internet"), games = tr("Games"), tools = tr("Utilities");
     const App picks[] = {
-        {"omawrite","Omawrite","input",office},{"omareel","Omareel","displays",media},
-        {"folio","Folio","storage",tools},{"omacharts","Omacharts","system",office},
-        {"omafeed","Omafeed","network",web},{"omakade","Omakade","apps",games},
-        {"omaview","Omaview","appearance",media},{"omacalc","Omacalc","apps",tools},
-        {"omasnap","Omasnap","displays",creative},{"omacut","Omacut","windows",media},
+        {"omawrite","Omawrite","editor",office},{"omareel","Omareel","video",media},
+        {"folio","Folio","files",tools},{"omacharts","Omacharts","chart",office},
+        {"omafeed","Omafeed","feed",web},{"omakade","Omakade","gamepad",games},
+        {"omaview","Omaview","image",media},{"omacalc","Omacalc","apps",tools},
+        {"omasnap","Omasnap","camera",creative},{"omacut","Omacut","scissors",media},
         {"plain","Plain","input",dev},{"hype","Hype","displays",office},
-        {"monologue","Monologue","devices",media},{"signed","Signed","security",office},
-        {"herdr","Herdr","windows",dev},{"omatrack","Omatrack","system",tools},
-        {"firefox","Firefox","region",web},{"chromium","Chromium","network",web},
-        {"brave-bin","Brave","security",web},{"thunderbird","Thunderbird","notifications",web},
-        {"signal-desktop","Signal","notifications",web},{"discord","Discord","sound",web},
-        {"telegram-desktop","Telegram","network",web},{"obs-studio","OBS Studio","displays",media},
-        {"vlc","VLC","sound",media},{"audacity","Audacity","sound",media},
+        {"monologue","Monologue","mic",media},{"signed","Signed","security",office},
+        {"herdr","Herdr","windows",dev},{"omatrack","Omatrack","clock",tools},
+        {"firefox","Firefox","region",web},{"chromium","Chromium","region",web},
+        {"brave-bin","Brave","security",web},{"thunderbird","Thunderbird","mail",web},
+        {"signal-desktop","Signal","chat",web},{"discord","Discord","headphones",web},
+        {"telegram-desktop","Telegram","send",web},{"obs-studio","OBS Studio","record",media},
+        {"vlc","VLC","sound",media},{"audacity","Audacity","mic",media},
         {"kdenlive","Kdenlive","windows",media},{"mpv","mpv","displays",media},
-        {"gimp","GIMP","appearance",creative},{"krita","Krita","appearance",creative},
-        {"inkscape","Inkscape","input",creative},{"blender","Blender","apps",creative},
-        {"libreoffice-fresh","LibreOffice","input",office},{"obsidian","Obsidian","storage",office},
-        {"okular","Okular","input",office},{"keepassxc","KeePassXC","security",tools},
+        {"gimp","GIMP","image",creative},{"krita","Krita","appearance",creative},
+        {"inkscape","Inkscape","editor",creative},{"blender","Blender","apps",creative},
+        {"libreoffice-fresh","LibreOffice","input",office},{"obsidian","Obsidian","editor",office},
+        {"okular","Okular","input",office},{"keepassxc","KeePassXC","lock",tools},
         {"syncthing","Syncthing","network",tools},{"filelight","Filelight","storage",tools},
-        {"code","Code - OSS","windows",dev},{"zed","Zed","input",dev},
-        {"neovim","Neovim","input",dev},{"godot","Godot","apps",dev},
-        {"steam","Steam","apps",games},{"lutris","Lutris","apps",games},
+        {"code","Code - OSS","code",dev},{"zed","Zed","input",dev},
+        {"neovim","Neovim","terminal",dev},{"godot","Godot","apps",dev},
+        {"steam","Steam","gamepad",games},{"lutris","Lutris","apps",games},
         {"supertuxkart","SuperTuxKart","apps",games},{"0ad","0 A.D.","apps",games}
     };
     const QMap<QString,QString> summaries{
@@ -206,7 +207,17 @@ Listing apps() {
             {"libreoffice-fresh","libreoffice-startcenter"},{"kdenlive","org.kde.kdenlive"},
             {"telegram-desktop","org.telegram.desktop"},{"godot","org.godotengine.Godot"},
             {"filelight","org.kde.filelight"},{"keepassxc","org.keepassxc.KeePassXC"}};
-        const auto desktop = "/usr/share/applications/"+launchers.value(app.pkg,app.pkg)+".desktop";
+        const auto launcher = launchers.value(app.pkg,app.pkg);
+        const auto desktop = "/usr/share/applications/"+launcher+".desktop";
+        // Keep icon lookup off the scroll path, and never upscale a tiny bitmap.
+        for (const QString size : {"scalable","256x256","128x128"}) {
+            const auto icon = "/usr/share/icons/hicolor/"+size+"/apps/"+launcher+
+                              (size=="scalable" ? ".svg" : ".png");
+            if (QFileInfo(icon).isFile()) {
+                item["artwork"] = QUrl::fromLocalFile(icon).toString();
+                break;
+            }
+        }
         if (versions.contains(app.pkg) && QFileInfo(desktop).isFile() && !QStandardPaths::findExecutable("gio").isEmpty())
             item["desktop"] = desktop;
         item.insert(QVariantMap{{"key",app.pkg},{"id",app.pkg},{"name",app.name},{"category",app.category},

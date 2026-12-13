@@ -160,7 +160,7 @@ Item {
     Shortcut { sequence: "Ctrl+L"; enabled: store.visible && !store.app.modalOpen; onActivated: store.find() }
 
     component Type: Text {
-        font.family: store.app.mono
+        font.family: store.app.uiFont
         font.pixelSize: store.fs-1
         color: store.app.fg
         verticalAlignment: Text.AlignVCenter
@@ -179,7 +179,7 @@ Item {
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
         background: Rectangle {
             color: action.primary && !action.line ? store.app.accent : action.hovered ? store.app.hover : "transparent"
-            radius: Math.min(4,store.app.curve)
+            radius: Math.min(11,store.app.curve)
             border.color: action.visualFocus ? store.app.strong : "transparent"
             Rectangle {
                 visible: action.line && action.primary
@@ -224,10 +224,7 @@ Item {
                 }
             }
             Rectangle { implicitHeight: 26; implicitWidth: 1; color: store.app.edge }
-            PixelIcon {
-                name: "store"; colors: store.app.colors; ink: store.app.strong; paper: store.app.surface; accent: store.app.accent
-                scaleFactor: 2; Layout.preferredWidth: 32; Layout.preferredHeight: 32
-            }
+            RoundIcon { app: store.app; name: "store"; side: 36 }
             Type { text: qsTr("Store"); font.bold: true; font.pixelSize: store.fs+6; color: store.app.strong }
             Item { id: tabSlot; visible: !store.narrow; Layout.preferredWidth: nav.implicitWidth; Layout.fillHeight: true }
             Item { Layout.fillWidth: true; visible: !store.narrow }
@@ -238,7 +235,7 @@ Item {
                 implicitHeight: store.fs+23
                 color: store.app.surface
                 border.color: query.activeFocus ? store.app.accent : store.app.edge
-                radius: Math.min(4,store.app.curve)
+                radius: Math.min(11,store.app.curve)
                 Glyph { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; ink: store.app.soft; side: 16 }
                 TextInput {
                     id: query
@@ -248,7 +245,7 @@ Item {
                     anchors.rightMargin: 32
                     color: store.app.strong
                     clip: true
-                    font.family: store.app.mono
+                    font.family: store.app.uiFont
                     font.pixelSize: store.fs-1
                     selectByMouse: true
                     verticalAlignment: TextInput.AlignVCenter
@@ -376,7 +373,7 @@ Item {
                 Layout.preferredHeight: store.fs+21
                 model: [qsTr("All categories")].concat(Array.from(store.catalog.categories))
                 currentIndex: Math.max(0,model.indexOf(store.category))
-                font.family: store.app.mono
+                font.family: store.app.uiFont
                 font.pixelSize: store.fs-1
                 onActivated: index => { store.category = index ? model[index] : ""; store.reset() }
             }
@@ -392,6 +389,8 @@ Item {
 
     GridView {
         id: grid
+        WheelScroll { flickable: grid }
+        reuseItems: true
         objectName: "storeGrid"
         visible: store.browsing
         anchors.horizontalCenter: parent.horizontalCenter
@@ -406,7 +405,7 @@ Item {
         cellHeight: imageHeight+(store.themes ? store.fs*2+52 : store.fs*5+77)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: store.results.items
+        model: store.home ? [] : store.results.items
         ScrollBar.vertical: ScrollBar {}
         Keys.onReturnPressed: store.inspect(store.results.items[currentIndex])
         footer: Item {
@@ -455,23 +454,23 @@ Item {
             }
             Rectangle {
                 visible: store.gallery
-                x: 2
-                y: 2
-                width: card.width-4
-                height: grid.imageHeight
+                x: 10
+                y: 10
+                width: card.width-20
+                height: grid.imageHeight-8
                 color: store.app.surface
             }
             StoreArt {
                 id: art
                 app: store.app
                 entry: card.modelData
-                x: store.gallery ? 2 : store.app.rtl ? card.width-72 : 14
-                y: store.gallery ? 2 : 12
-                width: store.gallery ? card.width-4 : 56
-                height: store.gallery ? grid.imageHeight : 52
+                x: store.gallery ? 10 : store.app.rtl ? card.width-72 : 14
+                y: store.gallery ? 10 : 12
+                width: store.gallery ? card.width-20 : 56
+                height: store.gallery ? grid.imageHeight-8 : 52
             }
             Column {
-                y: store.gallery ? art.height+12 : 16
+                y: store.gallery ? grid.imageHeight+12 : 16
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.leftMargin: store.gallery ? 16 : 82

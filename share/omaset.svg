@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
- <path fill="#161722" d="M9 2h46v3h4v4h3v46h-3v4h-4v3H9v-3H5v-4H2V9h3V5h4z"/>
- <path fill="#a8cd76" fill-rule="evenodd" d="M12 19h7v-6h15v6h18v5H34v5H19v-5h-7zm12-1v6h5v-6zM12 40h18v-5h15v5h7v5h-7v6H30v-6H12zm23 0v6h5v-6z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="panel" x2="0" y2="1">
+      <stop stop-color="#48495a"/>
+      <stop offset="1" stop-color="#1c1c24"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="88" height="88" rx="24" fill="url(#panel)" stroke="#747586" stroke-width="2"/>
+  <g fill="none" stroke="#f4f4f5" stroke-width="5" stroke-linecap="round">
+    <path d="M23 34h50M23 62h50"/>
+    <g fill="#292935"><circle cx="39" cy="34" r="9"/><circle cx="58" cy="62" r="9"/></g>
+  </g>
 </svg>

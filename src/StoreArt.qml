@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import "glyphs.js" as Glyphs
 
 Item {
     id: art
@@ -8,52 +8,55 @@ Item {
     property int side: 48
     property bool preview: true
     function pluginIcon(id) {
+        const key = id?.split(".").pop()
+        if (Object.prototype.hasOwnProperty.call(Glyphs.paths,key)) return key
         const groups = {
-            sound: ["audio","media","microphone","mv7plus"],
+            sound: ["audio","media"], mic: ["microphone","mv7plus"],
+            update: ["system-update"], cpu: ["agents","local-models"], night: ["nightlight"],
             network: ["network","speedtest","tailscale","wifiqr","remote-session"],
             devices: ["bluetooth","camera"], input: ["keyboard-layout","clipboard","emojis"],
             notifications: ["clock","notifications","reminders","elsewhen","weather","indicators"],
             windows: ["active-window","workspaces","spacer"], power: ["idle","power","battery"],
-            security: ["lock","polkit","fingerprint"], system: ["agents","local-models","system-update"],
-            storage: ["dropbox","disk-speedtest"], displays: ["monitor","nightlight","osd"],
+            security: ["lock","polkit","fingerprint"],
+            storage: ["dropbox","disk-speedtest"], displays: ["monitor","osd"],
             appearance: ["image-picker","background","dev-gallery"]
         }
         for (const icon in groups)
-            if (groups[icon].includes(id?.split(".").pop())) return icon
+            if (groups[icon].includes(key)) return icon
         return "desktop"
     }
-    PixelIcon {
-        id: fallback
-        name: art.entry.icon || (art.entry.source==="community" && !art.entry.description ? "appearance" : art.pluginIcon(art.entry.id))
-        colors: art.app.colors
-        ink: art.app.strong
-        paper: art.app.surface
-        accent: art.app.accent
-        scaleFactor: Math.max(1,Math.floor(art.side/16))
+    Rectangle {
+        id: badge
         anchors.centerIn: parent
-        visible: !nativeIcon.visible && cover.status !== Image.Ready
-    }
-    Button {
-        id: nativeIcon
-        anchors.centerIn: parent
-        visible: !!art.entry.icon
-        focusPolicy: Qt.NoFocus
-        enabled: false
-        flat: true
-        background: Item {}
-        icon.name: visible ? art.entry.id || "" : ""
-        icon.source: fallback.source
-        icon.color: "transparent"
-        icon.width: art.side
-        icon.height: art.side
-        display: AbstractButton.IconOnly
+        visible: cover.status !== Image.Ready
+        width: art.side
+        height: art.side
+        radius: width*0.29
+        readonly property string symbol: art.entry.icon || (art.entry.source==="community" && !art.entry.description ? "appearance" : art.pluginIcon(art.entry.id))
+        readonly property color tone: {
+            const seed = art.entry.id || symbol
+            let index = 0
+            for (let i = 0; i < seed.length; ++i) index = (index*31 + seed.charCodeAt(i)) % 6
+            return art.app.colors[["blue","green","yellow","red","magenta","cyan"][index]] || art.app.accent
+        }
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.tint(art.app.surface,Qt.alpha(badge.tone,0.34)) }
+            GradientStop { position: 1; color: Qt.tint(art.app.surface,Qt.alpha(badge.tone,0.12)) }
+        }
+        border.color: Qt.alpha(tone,0.38)
+        Glyph {
+            anchors.centerIn: parent
+            name: badge.symbol
+            side: Math.round(art.side*0.57)
+            ink: Qt.tint(badge.tone,Qt.alpha(art.app.strong,0.4))
+        }
     }
     Image {
         id: cover
         anchors.fill: parent
         clip: true
-        source: art.preview && art.visible ? art.entry.image || "" : ""
-        sourceSize.width: 720
+        source: art.visible ? art.entry.artwork || (art.preview ? art.entry.image || "" : "") : ""
+        sourceSize.width: width > 200 ? 640 : 192
         asynchronous: true
         fillMode: art.entry.source==="community" && !art.entry.description ? Image.PreserveAspectCrop : Image.PreserveAspectFit
     }

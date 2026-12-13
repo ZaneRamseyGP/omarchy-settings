@@ -42,7 +42,9 @@ Press **Super + Space** and search for **Omarchy Settings**, or run `~/.local/bi
 
 ## First steps
 
-**Overview** is the starting page. The desktop preview opens Appearance. Select the workspace diagram to change tiling, or select free space to see disk usage. Quick controls appear when the system reports their state. Common tasks take you to the matching settings, with the relevant control focused when available.
+**Overview** follows the Control Center layout. Click a circle to toggle Wi-Fi, Bluetooth, Focus (Do Not Disturb) or the microphone. Click its label to open the full settings page. When a device is unavailable, the label still works.
+
+Drag **Display** or **Sound** to adjust brightness or volume. Click the speaker to mute or unmute. Scrolling over a slider moves the page and leaves the level alone. The shortcuts below open keyboard shortcuts, the default terminal setting, power controls and motion settings.
 
 Press **/** and type a term like `volume` or `touchpad`. Use the arrow keys to select a result and press **Enter**. An arrow pointing up and right opens a separate tool.
 
@@ -73,7 +75,7 @@ Opening a community section fetches its directory and visible thumbnails. The di
 
 | Section | In this window | Opens an existing tool |
 | --- | --- | --- |
-| Overview | Desktop, workspace layout, disk space, quick controls and common tasks | — |
+| Overview | Wi-Fi, Bluetooth, Focus, microphone, brightness, sound and shortcuts | — |
 | Appearance | Theme and wallpaper previews, monospace font, text size, icon pack | Native theme and background tools |
 | Bar & dock | Bar visibility, edges, backgrounds, clock format, dock behavior | Plugins |
 | Windows | Layout, gaps, opacity, corners, animations | Hyprland appearance file |

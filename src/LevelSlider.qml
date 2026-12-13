@@ -1,0 +1,55 @@
+import QtQuick
+import QtQuick.Controls
+
+Slider {
+    id: level
+    required property var app
+    required property var row
+    property int thickness: 26
+    implicitHeight: thickness+10
+    padding: 0
+    from: Number(row?.choices?.[0] || 0)
+    to: 100
+    stepSize: 1
+    value: Number(row?.value) || 0
+    Accessible.name: row?.title || ""
+    wheelEnabled: false
+    onPressedChanged: if (!pressed && visible && enabled && row?.kind === "slider") {
+        app.change(row,String(Math.round(value)))
+        value = Qt.binding(() => Number(level.row?.value) || 0)
+    }
+    background: Rectangle {
+        x: level.leftPadding
+        y: level.topPadding+(level.availableHeight-height)/2
+        width: level.availableWidth
+        height: level.thickness
+        radius: height/2
+        color: Qt.alpha(level.app.light ? "#000000" : "#08080a",level.app.light ? 0.12 : 0.4)
+        border.color: level.visualFocus ? level.app.accent : Qt.alpha(level.app.strong,0.18)
+        Rectangle {
+            LayoutMirroring.enabled: false
+            x: level.mirrored ? parent.width-width : 0
+            width: height+(parent.width-height)*level.position
+            height: parent.height
+            radius: height/2
+            opacity: level.enabled ? 1 : 0.35
+            gradient: Gradient {
+                GradientStop { position: 0; color: level.app.fill }
+                GradientStop { position: 1; color: Qt.tint(level.app.fill, Qt.alpha(level.app.contrast,0.13)) }
+            }
+        }
+    }
+    handle: Item {
+        width: level.thickness
+        height: level.thickness
+        x: level.leftPadding+level.visualPosition*(level.availableWidth-width)
+        y: level.topPadding+(level.availableHeight-height)/2
+        Rectangle {
+            anchors.centerIn: parent
+            width: 2
+            height: parent.height*0.45
+            radius: 1
+            color: Qt.alpha(level.app.contrast,level.pressed ? 0.9 : 0.48)
+        }
+    }
+}

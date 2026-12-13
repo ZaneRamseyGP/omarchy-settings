@@ -56,7 +56,7 @@ Column {
     }
 
     component Type: Text {
-        font.family: library.app.mono
+        font.family: library.app.uiFont
         font.pixelSize: library.fs-1
         color: library.app.fg
         verticalAlignment: Text.AlignVCenter
@@ -69,7 +69,7 @@ Column {
         focusPolicy: Qt.StrongFocus
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
         background: Rectangle {
-            radius: Math.min(4,library.app.curve)
+            radius: Math.min(11,library.app.curve)
             color: button.hovered ? library.app.hover : "transparent"
             border.color: button.visualFocus ? library.app.accent : "transparent"
         }
@@ -107,7 +107,7 @@ Column {
         accent: library.app.accent
         accentInk: library.app.accentInk
         textSize: library.fs
-        mono: library.app.mono
+        uiFont: library.app.uiFont
         wallpapers: library.app.wallpapers
         previewing: !!library.app.candidate
         title: library.app.preview?.name || library.app.look.name || qsTr("Custom")
@@ -221,7 +221,7 @@ Column {
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
                 color: library.app.strong
-                font.family: library.app.mono
+                font.family: library.app.uiFont
                 font.pixelSize: library.fs-1
                 selectByMouse: true
                 selectionColor: library.app.accent
@@ -269,6 +269,7 @@ Column {
     }
     GridView {
         id: grid
+        WheelScroll { flickable: grid }
         objectName: "themeGrid"
         readonly property int gap: 12
         readonly property real thumb: Math.round((cellWidth-gap)*0.57)
@@ -311,7 +312,7 @@ Column {
                 width: parent.width
                 height: grid.thumb
                 color: "transparent"
-                radius: library.app.curve
+                radius: 7
                 border.width: card.chosen || card.visualFocus ? 2 : 1
                 border.color: card.visualFocus ? library.app.strong : card.chosen ? library.app.accent
                              : card.hovered ? library.app.fg : "transparent"

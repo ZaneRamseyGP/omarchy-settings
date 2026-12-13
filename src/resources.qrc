@@ -1,9 +1,10 @@
 <RCC>
     <qresource prefix="/">
         <file>Glyph.qml</file>
+        <file>WheelScroll.qml</file>
         <file>glyphs.js</file>
-        <file>PixelIcon.qml</file>
-        <file>pixels.js</file>
+        <file>RoundIcon.qml</file>
+        <file>LevelSlider.qml</file>
         <file>ThemeBanner.qml</file>
         <file>StoreView.qml</file>
         <file>StoreDiscover.qml</file>

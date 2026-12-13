@@ -40,6 +40,7 @@ struct Page {
 Result run(Args args, int timeout = 2500, bool detach = false);
 QString readFile(const QString &path);
 QString currentDir();
+QString wallpaperUrl();
 QString shellPath();
 int baseSize();
 Page loadPage(QString name);

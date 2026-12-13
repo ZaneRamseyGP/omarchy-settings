@@ -305,36 +305,43 @@ void displays(Page &p) {
     p.open("monitor",tr("Display controls"),tr("Open the Omarchy monitor panel"),panel("monitor"));
 }
 
-void sound(Page &p) {
-    for (bool output : {true, false}) {
-        p.group(output ? tr("Output") : tr("Input"));
-        QString type = output ? "sink" : "source";
-        auto selected = get({"pactl","get-default-"+type});
-        auto active = output ? get(oma("audio output sink")) : selected;
-        auto devices = QJsonDocument::fromJson(get({"pactl","-f","json","list",type+"s"}).toUtf8()).array();
-        QStringList names, labels;
-        QJsonObject current;
-        for (auto value : devices) {
-            auto device = value.toObject();
-            auto name = device["name"].toString();
-            if (name.isEmpty() || name.endsWith(".monitor") || name.startsWith('-'))
-                continue;
-            names << name;
-            labels << device["description"].toString(name);
-            if (name == active)
-                current = device;
-        }
-        p.choice(type,tr("Device"),{},selected,names,{"pactl","set-default-"+type},labels);
-        if (current.isEmpty())
+void audioDevice(Page &p, bool output, bool quick = false) {
+    QString type = output ? "sink" : "source";
+    auto selected = quick && output ? QString() : get({"pactl","get-default-"+type});
+    auto active = output ? get(oma("audio output sink")) : selected;
+    auto devices = QJsonDocument::fromJson(get({"pactl","-f","json","list",type+"s"}).toUtf8()).array();
+    QStringList names, labels;
+    QJsonObject current;
+    for (auto value : devices) {
+        auto device = value.toObject();
+        auto name = device["name"].toString();
+        if (name.isEmpty() || name.endsWith(".monitor") || name.startsWith('-'))
             continue;
+        names << name;
+        labels << device["description"].toString(name);
+        if (name == active)
+            current = device;
+    }
+    if (!quick)
+        p.choice(type,tr("Device"),{},selected,names,{"pactl","set-default-"+type},labels);
+    if (current.isEmpty())
+        return;
+    if (!quick || output) {
         auto channels = current["volume"].toObject();
         int volume = -1;
         for (auto channel : channels)
             volume = qMax(volume, qRound(100.0 * channel.toObject()["value"].toInt() / 65536));
         p.slider(type+".volume",output ? tr("Volume") : tr("Microphone level"),{},volume,
                  {"pactl","set-"+type+"-volume",active});
-        p.toggle(type+".mute",output ? tr("Mute speakers") : tr("Mute microphone"),{},
-                 state(current["mute"].toBool()),{"pactl","set-"+type+"-mute",active});
+    }
+    p.toggle(type+".mute",output ? tr("Mute speakers") : tr("Mute microphone"),{},
+             state(current["mute"].toBool()),{"pactl","set-"+type+"-mute",active});
+}
+
+void sound(Page &p) {
+    for (bool output : {true, false}) {
+        p.group(output ? tr("Output") : tr("Input"));
+        audioDevice(p,output);
     }
     p.group(tr("Mixer"));
     p.open("mixer",tr("App volume and routing"),{},panel("audio"));
@@ -356,11 +363,16 @@ void network(Page &p) {
     p.open("speed",tr("Network speed test"),{},panel("speedtest"));
 }
 
+void bluetoothControl(Page &p) {
+    auto adapter = run({"bluetoothctl","show"},1000).output;
+    const auto power = adapter.contains("Powered: yes") ? "on" : adapter.contains("Powered: no") ? "off" : "";
+    p.toggle("bluetooth",tr("Bluetooth power"),{},power,
+             oma("bluetooth power"),tr("Bluetooth keyboards, mice and headphones may disconnect."));
+}
+
 void devices(Page &p) {
     p.group(tr("Bluetooth"));
-    auto adapter = get({"bluetoothctl","show"});
-    p.toggle("bluetooth",tr("Bluetooth power"),{},adapter.isEmpty() ? QString() : state(adapter.contains("Powered: yes")),
-             oma("bluetooth power"),tr("Bluetooth keyboards, mice and headphones may disconnect."));
+    bluetoothControl(p);
     for (auto line : lines({"bluetoothctl","devices","Connected"}))
         p.info(line.section(' ',2),tr("Connected"),{},"devices");
     p.open("pair",tr("Pair and manage devices"),{},panel("bluetooth"));
@@ -444,7 +456,10 @@ void overview(Page &p) {
     }
     p.group(tr("Quick controls"));
     radioControl(p);
+    bluetoothControl(p);
     dndControl(p);
+    audioDevice(p,true,true);
+    audioDevice(p,false,true);
     awakeControl(p);
     brightnessControl(p);
 }
@@ -571,6 +586,10 @@ const QList<QPair<QString,Builder>> builders{
     {"network",network},{"devices",devices},{"displays",displays},{"sound",sound},{"input",input},{"power",power},
     {"store",store},{"apps",apps},{"security",security},{"region",region},{"storage",storage},{"accessibility",accessibility},{"system",systemPage},{"more",more}
 };
+}
+
+QString wallpaperUrl() {
+    return QUrl::fromLocalFile(currentWallpaper()).toString();
 }
 
 QStringList pageIds() {

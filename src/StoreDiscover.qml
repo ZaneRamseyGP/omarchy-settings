@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Flickable {
     id: discover
+    WheelScroll { flickable: discover }
     objectName: "discoverPage"
     required property var storeView
     readonly property var app: storeView.app
@@ -18,7 +19,7 @@ Flickable {
 
     component Type: Text {
         color: discover.app.strong
-        font.family: discover.app.mono
+        font.family: discover.app.uiFont
         font.pixelSize: discover.fs
         textFormat: Text.PlainText
         elide: Text.ElideRight
@@ -146,9 +147,15 @@ Flickable {
                 clip: true
                 background: Rectangle {
                     color: discover.app.surface
-                    Skyline { anchors.fill: parent; app: discover.app; city: true }
+                    radius: discover.app.curve
+                    Skyline {
+                        anchors.fill: parent
+                        anchors.margins: 9
+                        app: discover.app
+                    }
                     Rectangle {
                         anchors.fill: parent
+                        anchors.margins: 9
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0; color: discover.app.surface }
@@ -189,7 +196,7 @@ Flickable {
                         anchors.left: parent.left
                         width: explore.implicitWidth+30
                         height: discover.fs+25
-                        radius: Math.min(4,discover.app.curve)
+                        radius: Math.min(11,discover.app.curve)
                         color: discover.app.accent
                         Type { id: explore; anchors.centerIn: parent; text: qsTr("Explore themes"); font.bold: true; color: discover.app.accentInk }
                     }
@@ -212,12 +219,10 @@ Flickable {
                         anchors.fill: parent
                         anchors.margins: discover.wide ? 20 : 12
                         spacing: discover.wide ? 17 : 8
-                        PixelIcon {
+                        RoundIcon {
+                            app: discover.app
                             name: lane.modelData[1]
-                            colors: discover.app.colors; ink: discover.app.strong; accent: discover.app.accent; paper: discover.app.surface
-                            scaleFactor: lane.width>295 ? 3 : 2
-                            Layout.preferredWidth: 16*scaleFactor
-                            Layout.preferredHeight: 16*scaleFactor
+                            side: lane.width>295 ? 48 : 36
                         }
                         Column {
                             Layout.fillWidth: true

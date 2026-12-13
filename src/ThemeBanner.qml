@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 
-// The pixel edge is a short, fixed pattern at the join. The wallpaper itself
-// remains one image and keeps its aspect ratio while the window is resized.
 Rectangle {
     id: banner
     required property string title
@@ -13,8 +11,8 @@ Rectangle {
     required property color accent
     required property color accentInk
     required property int textSize
-    required property string mono
-    radius: Math.min(theme.radius,10)
+    required property string uiFont
+    radius: 18
     required property bool wallpapers
     required property int position
     required property int count
@@ -35,6 +33,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.right: parent.right
+        anchors.margins: 9
         width: banner.width - banner.split + 2*banner.block
         source: banner.wallpaper
         sourceSize.width: 1360
@@ -53,31 +52,17 @@ Rectangle {
         source: backend.logo ? "data:image/svg+xml,"+encodeURIComponent(backend.logo.replace("#000",banner.ink)) : ""
     }
 
-    Item {
-        id: seam
+    Rectangle {
         anchors.left: photo.left
-        height: parent.height
-        width: banner.block*9
-        readonly property var profile: [5,3,4,2,1,3,2,2,4,3,5,4,3,3,1,2,3,1,3,4,2,3,1]
-        Repeater {
-            model: seam.profile
-            delegate: Rectangle {
-                required property int index
-                required property int modelData
-                anchors.left: parent.left
-                y: index * banner.block
-                height: banner.block
-                width: modelData * banner.block
-                color: banner.color
-                Rectangle {
-                    anchors.left: parent.right
-                    anchors.leftMargin: (index % 3 === 0 ? 2 : 0) * banner.block
-                    width: banner.block
-                    height: width
-                    color: banner.color
-                    opacity: index % 3 === 0 ? 0.84 : 0.48
-                }
-            }
+        width: Math.min(photo.width, banner.split*0.65)
+        anchors.verticalCenter: photo.verticalCenter
+        height: photo.height
+        rotation: translator.rightToLeft ? 180 : 0
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: banner.color }
+            GradientStop { position: 0.45; color: Qt.alpha(banner.color,0.83) }
+            GradientStop { position: 1; color: Qt.alpha(banner.color,0) }
         }
     }
 
@@ -95,11 +80,11 @@ Rectangle {
                 width: 7
                 height: 7
                 color: banner.accent
-                radius: Math.min(theme.radius,4)
+                radius: 4
             }
             Text {
                 text: (banner.previewing ? qsTr("Preview") : banner.wallpapers ? qsTr("Wallpaper") : qsTr("Current theme")).toUpperCase()
-                font.family: banner.mono
+                font.family: banner.uiFont
                 font.pixelSize: Math.max(10,banner.textSize-3)
                 font.letterSpacing: 1.4
                 color: banner.ink
@@ -110,7 +95,7 @@ Rectangle {
             width: parent.width
             text: banner.title
             color: banner.ink
-            font.family: banner.mono
+            font.family: banner.uiFont
             font.pixelSize: banner.textSize + (banner.width < 585 ? 12 : 20)
             font.weight: Font.Bold
             font.letterSpacing: -0.6
@@ -132,7 +117,7 @@ Rectangle {
                     width: Math.min(25,Math.floor((parent.parent.width - 25) / 6))
                     height: 14
                     color: modelData
-                    radius: Math.min(theme.radius,3)
+                    radius: 3
                 }
             }
         }
@@ -175,7 +160,7 @@ Rectangle {
         width: arrows.width+6
         height: arrows.height+6
         color: Qt.alpha(banner.color,0.94)
-        radius: Math.min(theme.radius,5)
+        radius: 10
         Row {
             id: arrows
             anchors.centerIn: parent
@@ -192,7 +177,7 @@ Rectangle {
                 visible: banner.position > 0 && photo.width > 225
                 text: banner.position + " / " + banner.count
                 color: banner.ink
-                font.family: banner.mono
+                font.family: banner.uiFont
                 font.pixelSize: Math.max(11,banner.textSize-2)
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -216,7 +201,7 @@ Rectangle {
         implicitWidth: text ? Math.min(caption.implicitWidth+43,banner.split-banner.inset-2*banner.block-(primary ? implicitHeight+6 : 0)) : implicitHeight
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
         background: Rectangle {
-            radius: Math.min(5,theme.radius)
+            radius: 12
             color: button.primary ? banner.accent : Qt.alpha(banner.ink, button.hovered ? 0.16 : 0.065)
             border.color: button.visualFocus ? banner.ink : button.primary ? banner.accent : Qt.alpha(banner.ink,0.23)
             border.width: button.visualFocus ? 2 : 1
@@ -240,7 +225,7 @@ Rectangle {
                 elide: Text.ElideRight
                 text: button.text
                 color: button.primary ? banner.accentInk : banner.ink
-                font.family: banner.mono
+                font.family: banner.uiFont
                 font.pixelSize: banner.textSize-1
                 font.weight: Font.DemiBold
             }

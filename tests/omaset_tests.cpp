@@ -577,6 +577,19 @@ private slots:
         auto *discover = item(root,"discoverPage");
         QVERIFY(discover);
         QTRY_VERIFY(discover->property("contentHeight").toReal()>discover->height());
+        QTRY_COMPARE(discover->width(),620);
+        const auto wheel = [=](int angle, int pixels = 0) {
+            const auto pos = discover->mapToScene(QPointF(100,100));
+            QWheelEvent event(pos,window->mapToGlobal(pos),QPoint(0,pixels),QPoint(0,angle),
+                              Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+            QCoreApplication::sendEvent(window,&event);
+        };
+        wheel(-120);
+        QCOMPARE(discover->property("contentY").toReal(),144.);
+        wheel(0,8);
+        QCOMPARE(discover->property("contentY").toReal(),120.);
+        wheel(120);
+        QCOMPARE(discover->property("contentY").toReal(),0.);
         QTest::keyClick(window,Qt::Key_PageDown);
         QTRY_VERIFY(discover->property("contentY").toReal()>0);
         const auto offset = discover->property("contentY");
@@ -784,9 +797,19 @@ private slots:
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
         std::atomic<int> calls{0};
+        std::atomic<int> volume{45};
+        std::atomic<bool> muted{false};
         Backend backend([&](QString name) {
             Page page;
             page.group(name);
+            if (name=="overview") {
+                page.toggle("wifi","Wi-Fi",{},"on",{"true"},"Disconnect?");
+                page.toggle("source.mute","Mute microphone",{},muted ? "on" : "off",{"true"});
+                page.actions["source.mute"].run = [&](QString v) { muted = v=="on"; return Result{}; };
+                page.slider("sink.volume","Volume",{},volume,{"true"});
+                page.actions["sink.volume"].run = [&](QString v) { volume = v.toInt(); return Result{}; };
+                return page;
+            }
             page.choice("demo","Demo",{},"A",{"A","B"},{"true"},{},"Continue?");
             page.toggle("switch","Switch",{},"off",{"true"});
             page.actions["switch"].run = [&](QString) { ++calls; return Result{}; };
@@ -840,6 +863,25 @@ private slots:
         QCOMPARE(item(root,"search")->property("text").toString(),"volume");
         QTest::keyClick(window,Qt::Key_Return);
         QTRY_COMPARE(backend.current(),"sound");
+        backend.select("overview");
+        QTRY_VERIFY(!backend.loading());
+        QTRY_VERIFY(item(root,"quick-wifi") && item(root,"quick-wifi")->isEnabled());
+        QVERIFY(!item(root,"quick-bluetooth")->isEnabled());
+        click(item(root,"quick-wifi"));
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!confirm->property("visible").toBool());
+        click(item(root,"quick-source.mute"));
+        QTRY_VERIFY(muted.load());
+        QTRY_VERIFY(!backend.busy() && !backend.loading());
+        auto *level = item(root,"quick-sink.volume");
+        QVERIFY(level && level->isEnabled());
+        level->forceActiveFocus();
+        QTest::keyClick(window,Qt::Key_Right);
+        QTRY_COMPARE(volume.load(),46);
+        QTRY_VERIFY(!backend.busy() && !backend.loading());
+        click(item(root,"open-bluetooth"));
+        QTRY_COMPARE(backend.current(),"devices");
         window->resize(580,520);
         QTRY_VERIFY(window->property("compact").toBool());
         QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);

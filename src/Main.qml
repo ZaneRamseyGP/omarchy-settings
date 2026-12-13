@@ -34,18 +34,21 @@ ApplicationWindow {
     readonly property bool hasPreviewColors: !!preview?.colors?.background
     readonly property var colors: hasPreviewColors ? preview.colors : theme.colors
     readonly property color bg: colors.background || theme.background
-    readonly property color fg: colors.foreground || theme.foreground
+    readonly property bool light: hasPreviewColors ? preview.light : theme.light
+    readonly property color fill: light ? "#39393d" : "#e6e6e8"
+    readonly property color contrast: light ? "#fafafa" : "#1c1c1e"
+    readonly property color fg: Qt.tint(colors.foreground || theme.foreground,Qt.alpha(fill,0.66))
     readonly property color accent: colors.accent || fg
     readonly property color accentInk: hasPreviewColors ? preview.onAccent : theme.accentForeground
-    readonly property color strong: colors.bright_foreground || fg
+    readonly property color strong: light ? "#242426" : "#f4f4f5"
     readonly property color surface: colors.dark_background || Qt.tint(bg,Qt.alpha(fg,0.07))
-    readonly property color soft: Qt.tint(bg, Qt.alpha(fg,0.78))
-    readonly property color panel: Qt.tint(bg, Qt.alpha(fg,0.037))
-    readonly property color edge: Qt.tint(bg, Qt.alpha(fg,0.15))
+    readonly property color soft: light ? "#55555a" : "#c0c0c4"
+    readonly property color panel: Qt.alpha(Qt.tint(bg, Qt.alpha(contrast,0.53)),0.68)
+    readonly property color edge: Qt.alpha(strong,0.14)
     readonly property color hover: Qt.tint(bg, Qt.alpha(fg,0.10))
-    readonly property color selected: colors.selection || Qt.tint(bg, Qt.alpha(accent,0.14))
-    readonly property string mono: "monospace"
-    readonly property int curve: Math.min(theme.radius,10)
+    readonly property color selected: Qt.tint(bg, Qt.alpha(accent,0.14))
+    readonly property string uiFont: "sans-serif"
+    readonly property int curve: 18
     readonly property string query: search.text.trim().toLowerCase()
     readonly property bool searching: query !== ""
     readonly property var look: backend.page.appearance
@@ -70,7 +73,7 @@ ApplicationWindow {
     property bool drawer: false
     property bool smallSearch: false
     property bool hasFocusBefore: false
-    font.family: mono
+    font.family: uiFont
     font.pixelSize: fs
 
     readonly property var sections: [
@@ -259,17 +262,12 @@ ApplicationWindow {
         }
     }
 
-    component Sprite: PixelIcon {
-        scaleFactor: 2
-        Layout.preferredWidth: 16 * scaleFactor
-        Layout.preferredHeight: 16 * scaleFactor
-        colors: win.colors
-        ink: win.strong
-        paper: win.surface
-        accent: win.accent
+    component Badge: RoundIcon {
+        app: win
+        side: 34
     }
     component Caption: Label {
-        font.family: win.mono
+        font.family: win.uiFont
         color: win.strong
         font.pixelSize: win.fs
         textFormat: Text.PlainText
@@ -339,13 +337,13 @@ ApplicationWindow {
         implicitWidth: keycap.implicitWidth+12
         implicitHeight: keycap.implicitHeight+6
         color: win.panel
-        radius: Math.min(4,theme.radius)
+        radius: 6
         border.color: win.edge
         Caption {
             id: keycap
             anchors.centerIn: parent
             color: win.soft
-            font.family: win.mono
+            font.family: win.uiFont
             font.pixelSize: Math.max(10,win.fs-3)
         }
     }
@@ -355,6 +353,17 @@ ApplicationWindow {
         anchors.fill: parent
         LayoutMirroring.enabled: win.rtl
         LayoutMirroring.childrenInherit: true
+
+        // Interpolating a small wallpaper sample gives a soft tint without
+        // capturing the scene or running a blur pass on every scroll frame.
+        Image {
+            anchors.fill: parent
+            source: win.candidate?.image || backend.wallpaper
+            sourceSize: Qt.size(18,12)
+            asynchronous: true
+            smooth: true
+            opacity: win.light ? 0.18 : 0.31
+        }
 
         Rectangle {
             z: 2
@@ -370,7 +379,7 @@ ApplicationWindow {
             width: win.rail
             height: parent.height
             visible: !win.inStore && (!win.compact || win.drawer)
-            color: win.surface
+            color: win.compact ? win.surface : Qt.alpha(win.surface,0.73)
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.edge }
             RowLayout {
                 anchors.left: parent.left
@@ -420,7 +429,7 @@ ApplicationWindow {
                     clip: true
                     color: win.strong
                     font.pixelSize: win.fs-1
-                    font.family: win.mono
+                    font.family: win.uiFont
                     selectByMouse: true
                     selectionColor: win.accent
                     selectedTextColor: win.accentInk
@@ -458,13 +467,14 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.margins: 11
                     spacing: 10
-                    Sprite { name: "store" }
+                    Badge { name: "store" }
                     Caption { text: qsTr("Store"); font.bold: true; Layout.fillWidth: true }
                     Glyph { name: "next"; ink: win.accent; rotation: win.rtl ? 180 : 0 }
                 }
             }
             Flickable {
                 id: navScroll
+                WheelScroll { flickable: navScroll }
                 anchors.top: parent.top
                 anchors.bottom: storeLink.top
                 anchors.bottomMargin: 6
@@ -494,10 +504,10 @@ ApplicationWindow {
                                     Layout.leftMargin: 12
                                     Layout.topMargin: 6
                                     color: win.soft
-                                    text: (section.modelData[3] || "").toUpperCase()
-                                    font.family: win.mono
+                                    text: section.modelData[3] || ""
+                                    font.family: win.uiFont
                                     font.pixelSize: Math.max(10,win.fs-3)
-                                    font.letterSpacing: 1.2
+                                    font.weight: Font.DemiBold
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true
@@ -511,12 +521,12 @@ ApplicationWindow {
                                 id: navHit
                                 objectName: "nav-"+section.modelData[0]
                                 width: parent.width
-                                height: Math.max(30,win.fs+16)
+                                height: Math.max(win.fs+16,Math.min(38,Math.floor((navScroll.height-91)/(win.sections.length-1))))
                                 Accessible.name: section.modelData[1]
                                 onClicked: win.go(section.modelData[0])
                                 background: Rectangle {
                                     radius: win.curve
-                                    color: section.selected ? win.accent : navHit.hovered || navHit.visualFocus ? win.hover : "transparent"
+                                    color: section.selected ? Qt.alpha(win.strong,0.14) : navHit.hovered || navHit.visualFocus ? win.hover : "transparent"
                                     border.color: navHit.visualFocus ? win.strong : "transparent"
                                 }
                                 function reveal() {
@@ -534,13 +544,13 @@ ApplicationWindow {
                                     anchors.leftMargin: 13
                                     anchors.rightMargin: 6
                                     spacing: 13
-                                    Glyph { name: section.modelData[0]; ink: section.selected ? win.accentInk : win.fg; side: 17 }
+                                    Glyph { name: section.modelData[0]; ink: section.selected ? win.strong : win.fg; side: 18 }
                                     Caption {
                                         Layout.fillWidth: true
                                         text: section.modelData[1]
-                                        font.pixelSize: win.fs-1
+                                        font.pixelSize: win.fs
                                         font.weight: section.selected ? Font.Bold : Font.Normal
-                                        color: section.selected ? win.accentInk : win.fg
+                                        color: section.selected ? win.strong : win.fg
                                         ToolTip.visible: truncated && navHit.hovered
                                         ToolTip.text: text
                                     }
@@ -566,10 +576,10 @@ ApplicationWindow {
                 height: win.compact ? 78 : 100
                 spacing: 8
                 Tool { visible: win.compact; symbol: "menu"; description: qsTr("Settings"); onClicked: win.drawer=true }
-                Sprite {
+                Badge {
                     objectName: "pageIcon"
                     name: win.searching ? "search" : backend.current
-                    scaleFactor: topLine.width < 550 ? 2 : 3
+                    side: topLine.width < 550 ? 36 : 46
                     Layout.rightMargin: 9
                 }
                 Caption {
@@ -616,6 +626,7 @@ ApplicationWindow {
             }
             Flickable {
                 id: scroll
+                WheelScroll { flickable: scroll }
                 anchors.top: topLine.bottom
                 anchors.bottom: parent.bottom
                 width: parent.width
@@ -708,6 +719,7 @@ ApplicationWindow {
             }
             ListView {
                 id: results
+                WheelScroll { flickable: results }
                 visible: win.searching
                 anchors.top: topLine.bottom
                 anchors.bottom: parent.bottom
@@ -733,7 +745,7 @@ ApplicationWindow {
                         anchors.fill: parent
                         anchors.margins: 15
                         spacing: 15
-                        Sprite { name: result.modelData.page || "more" }
+                        Badge { name: result.modelData.page || "more" }
                         Column {
                             Layout.fillWidth: true
                             spacing: 3
@@ -769,6 +781,7 @@ ApplicationWindow {
             }
             ListView {
                 id: actionsList
+                WheelScroll { flickable: actionsList }
                 width: parent.width
                 height: Math.min(contentHeight,win.height-150)
                 clip: true
@@ -882,7 +895,7 @@ ApplicationWindow {
                     Accessible.checked: chosen
                     onClicked: win.change(diagramRow.dataRow,modelData)
                     background: Rectangle {
-                        radius: Math.min(5,win.curve)
+                        radius: Math.min(11,win.curve)
                         color: option.chosen ? win.selected : option.hovered ? win.hover : win.bg
                         border.color: option.chosen || option.visualFocus ? win.accent : win.edge
                         border.width: option.visualFocus ? 2 : 1
@@ -1008,10 +1021,11 @@ ApplicationWindow {
             anchors.leftMargin: 19
             anchors.rightMargin: 18
             spacing: 14
-            Glyph {
+            RoundIcon {
+                app: win
                 name: Glyphs.symbolFor(line.dataRow)
-                ink: line.kind === "info" && !line.dataRow.value ? win.soft : win.accent
-                side: 18
+                ink: line.kind === "info" && !line.dataRow.value ? win.soft : win.strong
+                side: 34
             }
             Column {
                 id: rowText
@@ -1053,7 +1067,7 @@ ApplicationWindow {
                         }
                         onClicked: win.change(line.dataRow,modelData)
                         background: Rectangle {
-                            radius: Math.min(4,win.curve)
+                            radius: Math.min(11,win.curve)
                             color: sample.current ? win.accent : sample.previewing ? win.hover : win.bg
                             border.color: sample.visualFocus ? win.strong : sample.previewing ? win.accent : "transparent"
                         }
@@ -1076,7 +1090,7 @@ ApplicationWindow {
                 bottomPadding: 7
                 background: Rectangle {
                     visible: line.kind === "choice"
-                    radius: Math.min(4,win.curve)
+                    radius: Math.min(11,win.curve)
                     color: win.bg
                     border.color: line.hovered || line.visualFocus ? win.accent : Qt.alpha(win.fg,0.28)
                     Glyph { name: "down"; side: 14; ink: win.accent; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
@@ -1101,56 +1115,24 @@ ApplicationWindow {
                 property bool on: line.dataRow.value==="on"
                 implicitWidth: 42
                 implicitHeight: 22
-                radius: win.curve > 0 ? 11 : 0
-                color: on ? win.accent : win.edge
+                radius: 11
+                color: on ? win.fill : win.edge
                 Rectangle {
                     x: parent.on !== win.rtl ? 23 : 3
                     y: 3
                     width: 16
                     height: 16
-                    radius: win.curve > 0 ? 8 : 0
-                    color: parent.on ? win.accentInk : win.fg
+                    radius: 8
+                    color: parent.on ? win.contrast : win.fg
                 }
             }
-            Slider {
+            LevelSlider {
                 id: adjustment
+                app: win
+                row: line.dataRow
+                thickness: 18
                 visible: line.kind==="slider"
                 Layout.preferredWidth: Math.min(235,line.width*0.33)
-                from: Number(line.dataRow.choices[0] || 0)
-                to: 100
-                stepSize: 1
-                value: Number(line.dataRow.value) || 0
-                Accessible.name: line.dataRow.title
-                onPressedChanged: if (!pressed && visible) {
-                    win.change(line.dataRow,String(Math.round(value)))
-                    value = Qt.binding(() => Number(line.dataRow.value) || 0)
-                }
-                wheelEnabled: false
-                background: Rectangle {
-                    x: adjustment.leftPadding
-                    y: adjustment.topPadding + (adjustment.availableHeight-height)/2
-                    width: adjustment.availableWidth
-                    height: 9
-                    color: win.edge
-                    radius: Math.min(3,win.curve)
-                    Rectangle {
-                        anchors.left: parent.left
-                        width: adjustment.position*parent.width
-                        height: parent.height
-                        radius: parent.radius
-                        color: win.accent
-                    }
-                }
-                handle: Rectangle {
-                    width: win.curve ? 18 : 11
-                    height: 20
-                    radius: Math.min(win.curve,7)
-                    x: adjustment.leftPadding+adjustment.visualPosition*(adjustment.availableWidth-width)
-                    y: adjustment.topPadding+(adjustment.availableHeight-height)/2
-                    color: win.accent
-                    border.width: 2
-                    border.color: adjustment.visualFocus ? win.strong : win.bg
-                }
             }
             Rectangle {
                 visible: line.kind==="meter"
@@ -1179,7 +1161,7 @@ ApplicationWindow {
                 visible: line.kind === "slider" || line.kind === "meter"
                 text: (line.kind === "slider" ? Math.round(adjustment.value) : line.dataRow.value)+"%"
                 color: win.fg
-                font.family: win.mono
+                font.family: win.uiFont
                 font.pixelSize: win.fs-1
             }
         }
@@ -1244,6 +1226,7 @@ ApplicationWindow {
             }
             ListView {
                 id: choices
+                WheelScroll { flickable: choices }
                 width: parent.width
                 height: Math.min(win.height*0.58,count*(win.fs+28))
                 model: picker.rowData.labels
@@ -1269,7 +1252,7 @@ ApplicationWindow {
                         rightPadding: win.rtl ? 10 : 40
                         text: option.modelData
                         horizontalAlignment: Text.AlignLeft
-                        font.family: picker.rowData.id === "font" ? option.modelData : win.mono
+                        font.family: picker.rowData.id === "font" ? option.modelData : win.uiFont
                         font.pixelSize: picker.rowData.id === "size" ? Number(picker.rowData.choices[option.index]) : win.fs
                         ToolTip.visible: truncated && option.hovered
                         ToolTip.text: text
@@ -1291,7 +1274,7 @@ ApplicationWindow {
             spacing: 16
             RowLayout {
                 spacing: 12
-                Sprite { name: backend.current }
+                Badge { name: backend.current }
                 Heading { text: confirm.rowData.title || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
             }
             Caption { text: confirm.rowData.confirmation || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
@@ -1330,11 +1313,13 @@ ApplicationWindow {
             RowLayout {
                 width: parent.width
                 spacing: 12
-                Sprite { name: "input" }
+                Badge { name: "input" }
                 Heading { text: qsTr("Keyboard shortcuts"); Layout.fillWidth: true }
                 Tool { symbol: "close"; description: qsTr("Close"); onClicked: help.close() }
             }
             Flickable {
+                id: helpScroll
+                WheelScroll { flickable: helpScroll }
                 width: parent.width
                 height: Math.min(contentHeight, win.height - 130)
                 contentHeight: bindings.height
