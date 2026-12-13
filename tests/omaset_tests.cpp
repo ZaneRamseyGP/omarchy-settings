@@ -795,8 +795,16 @@ private slots:
     }
 
     void windowLoadsAndAnswersTheKeyboard() {
-        // A temp language and theme, so the test never depends on the desktop's.
+        // Keep shared style writes and the motion profile inside the fixture.
         QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        auto state = qgetenv("XDG_STATE_HOME");
+        qputenv("XDG_STATE_HOME",dir.path().toUtf8());
+        auto restoreState = qScopeGuard([state] {
+            if (state.isNull()) qunsetenv("XDG_STATE_HOME");
+            else qputenv("XDG_STATE_HOME",state);
+        });
+        QVERIFY(Glass::path().startsWith(dir.path()+"/"));
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
@@ -853,6 +861,44 @@ private slots:
             QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,control->mapToScene(control->boundingRect().center()).toPoint());
         };
         QTRY_VERIFY(item(root,"row-demo"));
+        auto *glass = window->findChild<QObject *>("glassSheet");
+        QVERIFY(glass);
+        auto openGlass = [&] {
+            QTest::keyClick(window,Qt::Key_G,Qt::ControlModifier);
+            QTRY_VERIFY(glass->property("opened").toBool());
+        };
+        openGlass();
+        auto *lens = item(root,"glass-sample");
+        QVERIFY(lens);
+        auto start = lens->x();
+        lens->forceActiveFocus();
+        QTest::keyClick(window,Qt::Key_Right);
+        QVERIFY(lens->x()>start);
+        click(item(root,"glass-preset-3"));
+        QCOMPARE(window->property("glass").toMap()["reflection"].toInt(),96);
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!glass->property("visible").toBool());
+        QCOMPARE(backend.glass(),Glass::defaults());
+        QVERIFY(!QFileInfo::exists(Glass::path()));
+        openGlass();
+        click(item(root,"glass-preset-0"));
+        auto *blur = item(root,"glass-blur");
+        QVERIFY(blur);
+        blur->forceActiveFocus();
+        QTest::keyClick(window,Qt::Key_Right);
+        click(item(root,"glass-tint-3"));
+        click(item(root,"glass-apply"));
+        QTRY_VERIFY(!glass->property("visible").toBool());
+        QTRY_VERIFY(!backend.busy() && !backend.loading());
+        QCOMPARE(Glass::read()["blur"].toInt(),13);
+        QCOMPARE(Glass::read()["tint"].toInt(),3);
+        QVERIFY(!Glass::save(Glass::defaults(),Glass::defaults()).ok());
+        openGlass();
+        click(item(root,"glass-reset"));
+        click(item(root,"glass-apply"));
+        QTRY_VERIFY(!glass->property("visible").toBool());
+        QTRY_VERIFY(!backend.busy() && !backend.loading());
+        QCOMPARE(Glass::read(),Glass::defaults());
         click(item(root,"row-demo"));
         auto *picker = window->findChild<QObject *>("picker");
         QTRY_VERIFY(picker->property("opened").toBool());

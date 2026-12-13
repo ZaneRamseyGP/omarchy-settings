@@ -160,7 +160,7 @@ Column {
         app: panel.app
         width: parent.width
         height: controls.height+panel.inset*2
-        radius: 33
+        radius: panel.app.panelRadius
         depth: 1
         Column {
             id: controls

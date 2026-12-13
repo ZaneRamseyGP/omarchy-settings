@@ -48,11 +48,19 @@ ApplicationWindow {
     readonly property color hover: Qt.tint(bg, Qt.alpha(fg,0.10))
     readonly property color selected: Qt.tint(bg, Qt.alpha(accent,0.14))
     readonly property string uiFont: "sans-serif"
-    readonly property int curve: 18
+    readonly property var tints: ["transparent","#72a5ff","#aa83ff","#ed79ac","#ea9260","#dbbd53","#48be99"]
+    readonly property var glass: glassSheet.visible ? editor.draft : backend.glass
+    readonly property int curve: liquid ? Math.round(11+glass.roundness*0.14) : 18
+    readonly property real panelRadius: liquid ? 12+glass.roundness*0.42 : 33
+    readonly property url wallSource: candidate?.image || backend.wallpaper || fallbackLandscape.source
     readonly property bool liquid: backend.motionProfile === "liquid"
     readonly property bool moving: !theme.reduceMotion && (liquid || backend.motionProfile === "drift")
     readonly property bool shaders: root.GraphicsInfo.api === GraphicsInfo.OpenGL || root.GraphicsInfo.api === GraphicsInfo.Vulkan
     readonly property alias paper: wallpaperTexture
+    function paperCrop(w,h) {
+        const ratio=(w/Math.max(1,h))*(paper.implicitHeight/Math.max(1,paper.implicitWidth))
+        return Qt.vector2d(Math.min(1,ratio),Math.min(1,1/Math.max(0.001,ratio)))
+    }
     property real paperStrength: wallpaperTexture.status === Image.Ready ? 1 : 0
     Behavior on paperStrength { enabled: win.moving; NumberAnimation { duration: 170 } }
     readonly property string query: search.text.trim().toLowerCase()
@@ -111,6 +119,9 @@ ApplicationWindow {
     readonly property var hits: {
         if (!searching) return []
         let items = []
+        if (matches([qsTr("Glass style"),qsTr("Background blur"),qsTr("Transparency"),qsTr("Reflections"),
+                     qsTr("Refraction"),qsTr("Highlights"),qsTr("Saturation"),qsTr("Roundness"),qsTr("Tint"),qsTr("Light angle")].join(" ")))
+            items.push({glass:true,page:"appearance",title:qsTr("Glass style"),hint:qsTr("Appearance")})
         if (matches([qsTr("Motion profile"),qsTr("Liquid"),qsTr("Drift"),qsTr("Quiet"),qsTr("Original")].join(" ")))
             items.push({page:"windows",target:"motionProfile",title:qsTr("Motion profile"),hint:qsTr("Windows")})
         for (const s of sections)
@@ -167,7 +178,10 @@ ApplicationWindow {
     }
     function choose(hit) {
         if (!hit) return
-        if (hit.store) openStore(hit.store)
+        if (hit.glass) {
+            go("appearance")
+            openGlass()
+        } else if (hit.store) openStore(hit.store)
         else if (hit.page) go(hit.page,hit.target)
         else backend.openMenu(hit.route)
     }
@@ -177,7 +191,8 @@ ApplicationWindow {
         search.forceActiveFocus()
         search.selectAll()
     }
-    readonly property bool modalOpen: picker.visible || help.visible || confirm.visible || tools.visible || !!market?.modalOpen
+    function openGlass() { glassSheet.open() }
+    readonly property bool modalOpen: glassSheet.visible || picker.visible || help.visible || confirm.visible || tools.visible || !!market?.modalOpen
     readonly property bool canBrowse: appearance && !searching && !typing && collection.length > 1
         && !backend.busy && !drawer && !modalOpen
     function browse(step) {
@@ -240,6 +255,7 @@ ApplicationWindow {
         }
     }
 
+    Shortcut { sequence: "Ctrl+G"; enabled: !win.modalOpen; onActivated: win.openGlass() }
     Shortcut { sequence: "Ctrl+F"; enabled: !win.modalOpen; onActivated: win.findSettings() }
     Shortcut { sequence: "/"; enabled: !win.typing && !win.modalOpen; onActivated: win.findSettings() }
     Shortcut { sequence: "Ctrl+R"; enabled: !win.modalOpen; onActivated: win.reload() }
@@ -359,25 +375,17 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rtl
         LayoutMirroring.childrenInherit: true
 
+        Skyline { id: fallbackLandscape; app: win; visible: false }
         Image {
             id: wallpaperTexture
             visible: false
             asynchronous: true
-            sourceSize.width: 148
-            smooth: true
-            source: win.liquid && win.shaders ? backdrop.source : ""
+            retainWhileLoading: true
+            mipmap: true
+            sourceSize.width: 1440
+            source: win.shaders && (win.liquid || glassSheet.visible) ? win.wallSource : ""
         }
-        // Interpolating a small wallpaper sample gives a soft tint without
-        // capturing the scene or running a blur pass on every scroll frame.
-        Image {
-            id: backdrop
-            anchors.fill: parent
-            source: win.candidate?.image || backend.wallpaper
-            sourceSize: Qt.size(18,12)
-            asynchronous: true
-            smooth: true
-            opacity: win.liquid ? (win.light ? 0.26 : 0.46) : win.light ? 0.18 : 0.31
-        }
+        GlassBackdrop { anchors.fill: parent; app: win }
 
         Rectangle {
             z: 2
@@ -430,11 +438,11 @@ ApplicationWindow {
                 y: win.compact && win.smallSearch ? 20 : 72
                 height: Math.max(39,win.fs+22)
                 focused: search.activeFocus
-                Glyph { id: glass; anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; ink: win.soft; side: 16 }
+                Glyph { id: searchIcon; anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; ink: win.soft; side: 16 }
                 TextInput {
                     id: search
                     objectName: "search"
-                    anchors.left: glass.right
+                    anchors.left: searchIcon.right
                     anchors.leftMargin: 10
                     anchors.right: parent.right
                     anchors.rightMargin: 35
@@ -704,6 +712,11 @@ ApplicationWindow {
                             availableHeight: scroll.height
                             onManage: tools.open()
                         }
+                    }
+                    GlassLink {
+                        app: win
+                        width: parent.width
+                        visible: win.appearance && !win.expanded
                     }
                     Repeater {
                         model: (win.appearance && win.expanded) || win.inStore || backend.current==="overview" ? [] : backend.page.groups
@@ -1275,6 +1288,20 @@ ApplicationWindow {
             GlassPane { anchors.fill: parent; app: win; radius: parent.radius; depth: 0.82 }
         }
     }
+    Sheet {
+        id: glassSheet
+        objectName: "glassSheet"
+        width: Math.min(640,win.width-28)
+        height: Math.min(editor.idealHeight+2*padding,win.height-24)
+        padding: win.height < 570 ? 14 : 22
+        closePolicy: backend.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onAboutToShow: editor.begin()
+        contentItem: GlassEditor {
+            id: editor
+            app: win
+            onDismiss: glassSheet.close()
+        }
+    }
     Rectangle {
         id: toast
         anchors.bottom: parent.bottom
@@ -1436,7 +1463,7 @@ ApplicationWindow {
                     width: parent.width - 10
                     spacing: win.height < 475 ? 7 : 10
                     Repeater {
-                        model: [[qsTr("Search settings"),"/   Ctrl+F"],[qsTr("Switch section"),"Ctrl+↑ / ↓"],[qsTr("All themes"),"Ctrl+T"],[qsTr("Preview themes"),"Ctrl+← / →"],
+                        model: [[qsTr("Glass style"),"Ctrl+G"],[qsTr("Search settings"),"/   Ctrl+F"],[qsTr("Switch section"),"Ctrl+↑ / ↓"],[qsTr("All themes"),"Ctrl+T"],[qsTr("Preview themes"),"Ctrl+← / →"],
                                 [qsTr("Wallpapers"),"Ctrl+B"],[qsTr("Manage appearance"),"Ctrl+M"],
                                 [qsTr("Scroll in Store"),"PgUp / PgDown"],[qsTr("Discover in Store"),"Ctrl+0"],[qsTr("Back in Store"),"Alt+←"],
                                 [qsTr("Store tabs"),"Ctrl+1 / 2 / 3"],[qsTr("Community plugins"),"Ctrl+4"],

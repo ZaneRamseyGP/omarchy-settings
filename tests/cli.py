@@ -44,6 +44,22 @@ esac
         return next(row for group in self.call("show", "windows")["groups"]
                     for row in group["rows"] if row["id"] == "motionProfile")
 
+    def test_glass(self):
+        start = self.call("glass")
+        self.assertEqual(start["desktop"], 0)
+        for key, value in [("angle",360),("blur",0),("tint",6),("reflection",92)]:
+            self.call("glass",key,str(value))
+            self.assertEqual(self.call("glass")[key],value)
+        saved = self.call("glass")
+        for key, value in [("angle",361),("blur",-1),("tint",7),("bad",2),("shine","1.5"),("desktop",1)]:
+            self.call("glass",key,str(value),success=False)
+        self.assertEqual(self.call("glass"),saved)
+        path = self.home / "state/omarchy/control-center/glass.json"
+        path.write_text("invalid")
+        self.assertEqual(self.call("glass"),start)
+        self.call("glass","blur","70",success=False)
+        self.assertEqual(path.read_text(),"invalid")
+
     def test_local_motion(self):
         self.assertEqual(self.motion_row()["value"], "liquid")
         for profile in ("drift", "quiet", "original", "liquid"):
@@ -73,6 +89,29 @@ esac
         command.write_text('#!/bin/sh\necho failed\n')
         self.call("set", "windows", "motionProfile", "liquid", "--confirm", success=False)
         self.assertEqual(path.read_text(), "quiet\n")
+
+    def test_shared_glass(self):
+        plugin = self.home / ".config/omarchy/plugins/zaneramseygp.control"
+        plugin.mkdir(parents=True)
+        for name in ["BarWidget.qml","motion.lua"]:
+            (plugin/name).write_text("control-center/glass.json")
+        config = self.home / ".config/hypr/hyprland.lua"
+        config.parent.mkdir(parents=True)
+        config.write_text(str(plugin/"motion.lua"))
+        state = self.home / "state/omarchy/control-center"
+        state.mkdir(parents=True)
+        (state/"motion").write_text("liquid")
+        command = self.home / "hyprctl"
+        command.write_text('#!/bin/sh\necho "$1" >> "$HOME/actions"\necho ok\n')
+        command.chmod(0o700)
+        self.call("glass","desktop","1",success=False)
+        self.call("glass","desktop","1","--confirm")
+        self.call("glass","tint","4")
+        self.assertEqual((self.home/"actions").read_text(),"reload\n")
+        command.write_text("#!/bin/sh\necho failed\n")
+        self.call("glass","blur","92","--confirm",success=False)
+        self.assertEqual(self.call("glass")["blur"],70)
+        self.assertEqual(self.call("glass")["tint"],4)
 
     def test_theme_preview(self):
         theme = self.home / "themes/midnight"

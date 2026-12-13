@@ -1,0 +1,77 @@
+--- glass/GlassStyle.qml
++++ glass/GlassStyle.qml
+@@ -9,4 +9,27 @@
+   id: style
+   readonly property string state: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME")+"/.local/state") + "/omarchy"
++  // Settings writes one atomic, numeric-only style, shared across panels.
++  property FileView glassFile: FileView {
++    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME")+"/.local/state") + "/omarchy/control-center/glass.json"
++    watchChanges: true
++    printErrors: false
++    onFileChanged: reload()
++    onLoaded: {
++      try { style.glassData = JSON.parse(text()) || ({}) }
++      catch (e) { style.glassData = ({}) }
++    }
++    onLoadFailed: style.glassData = ({})
++  }
++  property var glassData: ({})
++  function glassValue(name, fallback, maximum) {
++    const n = glassData[name]
++    return Number.isInteger(n) && n>=0 && n<=(maximum || 100) ? n : fallback
++  }
++  readonly property real glassRadius: glassValue("roundness",50)
++  readonly property real glassAlpha: glassValue("transparency",50)
++  readonly property color glassTint: ["transparent","#72a5ff","#aa83ff","#ed79ac","#ea9260","#dbbd53","#48be99"][glassValue("tint",0,6)]
++  function toned(base) {
++    return glassTint.a > 0 ? Qt.tint(base,Qt.alpha(glassTint,.20)) : base
++  }
+   property string mode: "liquid"
+   readonly property bool liquid: mode === "liquid" && !Style.reduceMotion
+--- glass/GlassSurface.qml
++++ glass/GlassSurface.qml
+@@ -60,5 +60,5 @@
+     source: surface.liquid && surface.visible ? GlassStyle.wallpaper : ""
+     asynchronous: true
+-    sourceSize.width: 1024
++    mipmap: true; sourceSize.width: 1024
+   }
+   HoverHandler {
+@@ -85,5 +85,5 @@
+     property vector2d extent: Qt.vector2d(width,height)
+     property vector2d desktop: surface.desktop
+-    property vector2d texSize: Qt.vector2d(wall.sourceSize.width,wall.sourceSize.height)
++    property vector2d texSize: Qt.vector2d(wall.implicitWidth,wall.implicitHeight)
+     property vector2d origin: Qt.vector2d(surface.positionOnScreen.x,surface.positionOnScreen.y)
+     property vector2d lamp: Qt.vector2d(beam.x,beam.y)
+@@ -91,11 +91,16 @@
+     property vector4d sheet: Qt.vector4d((width-surface.w)*pin.x/Math.max(1,width),
+         (height-surface.h)*pin.y/Math.max(1,height),surface.w,surface.h)
+-    property color tint: GlassStyle.pool
+-    property real radius: Math.min(surface.w*.17,surface.h*.17,3+21*surface.phase)
++    property vector4d optics: Qt.vector4d(GlassStyle.glassValue("reflection",50)/50, GlassStyle.glassValue("refraction",50)/50,
++        GlassStyle.glassValue("shine",50)/50, GlassStyle.glassValue("saturation",50)/50)
++    property real angle: GlassStyle.glassValue("angle",54,360)*Math.PI/180
++    property real clarity: (GlassStyle.glassAlpha-50)*.006
++    property real frost: GlassStyle.glassValue("blur",70)/100
++    property color tint: GlassStyle.toned(GlassStyle.pool)
++    property real radius: Math.min(surface.w*.17,surface.h*.17,3+(6+GlassStyle.glassRadius*.30)*surface.phase)
+     property real lightMode: GlassStyle.light ? 1 : 0
+     property real ready: wall.status === Image.Ready ? 1 : 0
+     property real reveal: surface.phase
+     Behavior on ready { NumberAnimation { duration: 150 } }
+-    fragmentShader: Qt.resolvedUrl("unfurl.frag.qsb")
++    fragmentShader: Qt.resolvedUrl("omaset-glass.frag.qsb")
+   }
+ }
+--- Bar.qml
++++ Bar.qml
+@@ -145,3 +145,7 @@
+   property color background: Commons.Color.bar.background
+-  readonly property color glassBackground: Qt.rgba(background.r, background.g, background.b, Math.min(background.a, 0.35))
++  readonly property color glassBackground: {
++    const c = Glass.GlassStyle.liquid ? Glass.GlassStyle.toned(background) : background
++    const a = Glass.GlassStyle.liquid ? .35+(.5-Glass.GlassStyle.glassAlpha/100)*.46 : .35
++    return Qt.rgba(c.r,c.g,c.b,Math.min(background.a,a))
++  }
+   property color urgent: Commons.Color.bar.active

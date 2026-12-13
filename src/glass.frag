@@ -6,6 +6,7 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
+    vec2 crop;
     vec2 extent;
     vec2 lamp;
     vec4 tint;
@@ -16,6 +17,9 @@ layout(std140, binding = 0) uniform buf {
     float proximity;
     float pressure;
     float vertical;
+    vec4 optics;
+    vec4 domain;
+    float angle;
 } u;
 layout(binding = 1) uniform sampler2D paper;
 
@@ -47,18 +51,20 @@ void main() {
         vec3 ray=refract(vec3(0.,0.,-1.),normal,1./1.48);
         // Project into the window, so neighboring cards refract adjacent
         // parts of the same wallpaper, even during a scroll or resize.
-        vec2 lens=pos+ray.xy*width*3.6;
+        vec2 lens=pos+ray.xy*width*3.6*u.optics.y;
         vec4 clip=u.qt_Matrix*vec4(lens,0.,1.);
         vec2 uv=.5+.5*(clip.xy/clip.w)*vec2(1.,u.vertical);
-        vec3 sampleColor=texture(paper,clamp(uv,.001,.999)).rgb;
+        if (u.domain.z>0.) uv=(u.domain.xy+lens)/u.domain.zw;
+        uv=.5+(uv-.5)*u.crop;
+        vec3 sampleColor=texture(paper,clamp(uv,.001,.999),1.4).rgb;
         float luma=dot(sampleColor,vec3(.2126,.7152,.0722));
-        vec3 reflection=mix(vec3(luma),sampleColor,.48);
+        vec3 reflection=mix(vec3(luma),sampleColor,.48*u.optics.w);
         float transmission=mix(.14,.49,depth)*mix(1.,.34,light);
-        glass=mix(glass,reflection,edge*u.ready*transmission);
+        glass=mix(glass,reflection,min(.94,edge*u.ready*transmission*u.optics.x));
 
         // A fixed, soft key light unifies the panes. The second reflection
         // only appears near the pointer, and decays before the far side.
-        float facing=dot(outward,vec2(-.52,-.854));
+        float facing=dot(outward,-vec2(cos(u.angle),sin(u.angle)));
         float corner=pow(abs(facing),6.);
         vec2 delta=u.lamp-pos;
         float spot=u.proximity*exp(-length(delta)*.012);
@@ -72,7 +78,7 @@ void main() {
         // contour. A full dark bevel reads as a recessed control.
         glass*=1.-shadow*mix(1.,.15,light);
         float shine=rim*gloss+edge*(caustic+.035*corner+.057*spot);
-        glass=mix(glass,vec3(1.),min(.93,shine+light*edge*.58));
+        glass=mix(glass,vec3(1.),min(.93,(shine+light*edge*.58)*u.optics.z));
         glass*=1.-light*rim*(.13-.11*facing);
         alpha=mix(alpha-.13*edge,.985,rim*clamp(gloss+light*.6,0.,1.));
     }

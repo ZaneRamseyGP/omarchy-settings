@@ -6,7 +6,7 @@ A community-built settings app for [Omarchy](https://omarchy.org/). Find desktop
 
 This is an independent project. It was tested on Omarchy 4.6.1 with Hyprland. Hardware support and available controls depend on your session. The interface includes English, Danish, and Arabic.
 
-[Install](#install) · [First steps](#first-steps) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
+[Install](#install) · [First steps](#first-steps) · [Glass style](#glass-style) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
 
 ## Install
 
@@ -57,6 +57,35 @@ Choose **Overview → Motion** or **Windows → Motion** to switch profiles. **L
 When the Control Center motion layer is installed, both apps share one profile. Settings asks before reloading Hyprland. Liquid can enable two-pass blur across the desktop. Without the layer, profiles affect only Settings. Glass samples the wallpaper and never captures other windows. Software rendering uses static highlights.
 
 [Motion profiles with Control Center](docs/motion.png) · [Appearance gallery](docs/appearance.png) · [Workspace layouts in a light theme](docs/windows.png)
+
+## Glass style
+
+Press **Ctrl+G** or open **Appearance → Glass style**. You can also reach the editor from **Windows → Motion**. Choose **Clear**, **Liquid**, **Frosted** or **Prism**. Drag the sample over your wallpaper or focus it with Tab and move it with the arrow keys. Changes stay in the preview until you choose **Apply**. **Esc** cancels the preview. **Reset** followed by **Apply** restores the default style and turns off desktop blur matching.
+
+![Glass editor with a live wallpaper preview](docs/glass.png)
+
+- **Background blur** softens wallpaper detail. **Transparency** controls how much shows through.
+- **Reflections** sets how much wallpaper color the edges pick up. **Refraction** bends the image along the rim.
+- **Highlights** and **Light angle** position the shine. **Roundness**, **Saturation** and **Tint** change the shape and color.
+
+The style follows the **Liquid** motion profile. Other profiles keep their own appearance. Settings uses a still wallpaper for reflections. Software rendering supports fewer effects.
+
+### Optional Control Center and Glass Bar integration
+
+Settings works on its own. For an existing ZaneRamseyGP Control Center with its motion layer, the connector also links installed Glass Bar pop-ups. It changes only the user plugins, backs up the affected files and leaves the bar layout intact. It requires Python, patch, luac and Qt 6 ShaderTools. Run these commands from the source checkout.
+
+```sh
+bin/connect-glass --check
+bin/connect-glass
+hyprctl reload
+hyprctl configerrors
+```
+
+The connector checks the supported shader and patch context before installation. Keep the printed backup path. To undo the integration, run `bin/connect-glass --restore BACKUP_PATH`, then reload Hyprland. The restore stops if a plugin has been edited since installation. After a plugin update or rebuilding Glass Bar, run the check again before reconnecting.
+
+**Match desktop blur** is optional. In Liquid mode, enabling it or changing the matched blur reloads Hyprland on Apply. A zero value disables compositor blur. Higher values use up to three blur passes. This affects surfaces that support compositor blur. Third-party applications still draw their own controls. Reduced motion and software rendering can prevent the desktop effect.
+
+Inspect the saved values with `omaset glass --json`. For example, `omaset glass reflection 65` changes rim reflections. Most values range from 0 to 100, angle from 0 to 360 degrees, tint from 0 to 6 and desktop from 0 to 1. Desktop blur changes require `--confirm`. Preferences live in `$XDG_STATE_HOME/omarchy/control-center/glass.json`, normally under `~/.local/state`.
 
 ## Store
 
@@ -117,6 +146,7 @@ Most controls apply immediately. The app asks for confirmation before disruptive
 | Ctrl+1 / Ctrl+2 / Ctrl+3 | Browse apps, built-in plugins or themes in Store |
 | Ctrl+4 | Browse community plugins with verified snapshots in Store |
 | Ctrl+L / Ctrl+I | Focus Store search or open listing details |
+| Ctrl+G | Open the glass editor |
 | Ctrl+T | Expand or collapse themes in Appearance |
 | Ctrl+R | Refresh current section |
 | Tab / Shift+Tab | Move focus |

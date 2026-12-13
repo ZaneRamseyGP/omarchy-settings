@@ -1,5 +1,6 @@
 #include "cli.h"
 #include "settings.h"
+#include "glass.h"
 #include <QDir>
 #include <QJsonDocument>
 #include <QSaveFile>
@@ -17,12 +18,26 @@ int cli(QStringList args) {
         return error.isEmpty() ? 0 : 1;
     };
     if (args == QStringList{"--help"} || args == QStringList{"-h"}) {
-        QTextStream(stdout) << "omaset [open [PAGE]] | list | show PAGE | set PAGE KEY VALUE [--confirm] | skill install\n"
-                             << "Use --json with list, show, set or skill install.\n";
+        QTextStream(stdout) << "omaset [open [PAGE]] | list | show PAGE | set PAGE KEY VALUE [--confirm] | glass [KEY VALUE] | skill install\n"
+                             << "Use --json with list, show, set, glass or skill install.\n";
         return 0;
     }
     if (args == QStringList{"--version"})
         return reply({{"version",QCoreApplication::applicationVersion()}});
+    if (args.value(0)=="glass" && (args.size()==1 || args.size()==3)) {
+        auto values = Glass::read();
+        if (args.size()==3) {
+            auto previous = values;
+            bool ok = false;
+            values[args[1]] = args[2].toInt(&ok);
+            if (!ok) return reply({},"Expected an integer");
+            if (!confirm && (args[1]=="desktop" || (args[1]=="blur" && previous["desktop"].toBool())))
+                return reply({},"Desktop blur can reload Hyprland. Use --confirm.");
+            const auto result = Glass::save(values,previous);
+            if (!result.ok()) return reply({},result.error);
+        }
+        return reply(values);
+    }
     if (args == QStringList{"list"})
         return reply({{"pages",pageIds()}});
     if (args == QStringList{"skill","install"}) {

@@ -92,4 +92,9 @@ Column {
             }
         }
     }
+    GlassLink {
+        app: picker.app
+        width: parent.width-2*picker.padding
+        nested: true
+    }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "settings.h"
+#include "glass.h"
 #include "store.h"
 #include <QFileSystemWatcher>
 #include <QTimer>
@@ -14,6 +15,9 @@ class Backend : public QObject {
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int textSize READ textSize NOTIFY pageChanged)
     Q_PROPERTY(QString motionProfile READ motionProfile NOTIFY pageChanged)
+    Q_PROPERTY(QVariantMap glass READ glass NOTIFY glassChanged)
+    Q_PROPERTY(QVariantMap glassDefaults READ glassDefaults CONSTANT)
+    Q_PROPERTY(bool glassLinked READ glassLinked NOTIFY glassChanged)
     Q_PROPERTY(QString wallpaper READ wallpaper NOTIFY pageChanged)
     Q_PROPERTY(QString logo READ logo CONSTANT)
     Q_PROPERTY(Store *store READ store CONSTANT)
@@ -25,6 +29,10 @@ public:
     QVariantList menus() const { return m_menus; }
     QString current() const { return m_current; }
     QString motionProfile() const { return m_profile; }
+    QVariantMap glass() const { return m_glass; }
+    QVariantMap glassDefaults() const { return Glass::defaults(); }
+    bool glassLinked() const { return m_linked; }
+    Q_INVOKABLE void saveGlass(QVariantMap values, QVariantMap previous);
     QString wallpaper() const { return m_wallpaper; }
     QString logo() const;
     Store *store() { return &m_store; }
@@ -38,6 +46,8 @@ public:
     void translateMenus(QString language);
 
 signals:
+    void glassChanged();
+    void glassSaved(QString error);
     void pageChanged();
     void currentChanged();
     void busyChanged();
@@ -51,6 +61,8 @@ private:
     Loader m_loader;
     Store m_store;
     Page m_page;
+    QVariantMap m_glass = Glass::defaults();
+    bool m_linked = false;
     QVariantList m_menus;
     QString m_current, m_wallpaper, m_motionPath, m_profile;
     int m_size = 12, m_generation = 0;

@@ -1,0 +1,140 @@
+--- BarWidget.qml
++++ BarWidget.qml
+@@ -37,4 +37,27 @@
+       if (["liquid","drift","quiet","original"].includes(mode)) root.profile = mode
+     }
++  }
++  // Settings writes one atomic, numeric-only style, shared across panels.
++  property FileView glassFile: FileView {
++    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME")+"/.local/state") + "/omarchy/control-center/glass.json"
++    watchChanges: true
++    printErrors: false
++    onFileChanged: reload()
++    onLoaded: {
++      try { root.glassData = JSON.parse(text()) || ({}) }
++      catch (e) { root.glassData = ({}) }
++    }
++    onLoadFailed: root.glassData = ({})
++  }
++  property var glassData: ({})
++  function glassValue(name, fallback, maximum) {
++    const n = glassData[name]
++    return Number.isInteger(n) && n>=0 && n<=(maximum || 100) ? n : fallback
++  }
++  readonly property real glassRadius: glassValue("roundness",50)
++  readonly property real glassAlpha: glassValue("transparency",50)
++  readonly property color glassTint: ["transparent","#72a5ff","#aa83ff","#ed79ac","#ea9260","#dbbd53","#48be99"][glassValue("tint",0,6)]
++  function toned(base) {
++    return glassTint.a > 0 ? Qt.tint(base,Qt.alpha(glassTint,.20)) : base
+   }
+   property var queue: []
+@@ -765,5 +788,5 @@
+       asynchronous: true
+       source: root.liquid ? palette.source : ""
+-      sourceSize.width: 1024
++      mipmap: true; sourceSize.width: 1024
+     }
+     HoverHandler {
+@@ -843,5 +866,5 @@
+     readonly property real sheetRight: pinX+3+(width-10-pinX)*ramp(.025,.37,phase)
+     readonly property real sheetTop: pinY-3+(gap+10-pinY)*ramp(.21,.62,phase)
+-    readonly property real roundness: Math.min(sheetW*.17,sheetH*.17,3+30*ramp(.19,.92,phase))
++    readonly property real roundness: Math.min(sheetW*.17,sheetH*.17,3+(root.liquid ? 9+root.glassRadius*.42 : 30)*ramp(.19,.92,phase))
+     visible: root.opened || reveal > 0
+     color: "transparent"
+@@ -901,10 +924,15 @@
+       property vector2d extent: Qt.vector2d(width,height)
+       property vector2d desktop: Qt.vector2d(popup.screenW,popup.screenH)
+-      property vector2d texSize: Qt.vector2d(wall.sourceSize.width,wall.sourceSize.height)
++      property vector2d texSize: Qt.vector2d(wall.implicitWidth,wall.implicitHeight)
+       property vector2d origin: Qt.vector2d(desktop.x-popup.width-12,0)
+       property vector2d lamp: Qt.vector2d(beam.x-origin.x,beam.y)
+       property vector2d pin: Qt.vector2d(popup.pinX,popup.pinY)
+       property vector4d sheet: Qt.vector4d(popup.sheetRight-popup.sheetW,popup.sheetTop,popup.sheetW,popup.sheetH)
+-      property color tint: root.pool
++      property vector4d optics: Qt.vector4d(root.glassValue("reflection",50)/50, root.glassValue("refraction",50)/50,
++          root.glassValue("shine",50)/50, root.glassValue("saturation",50)/50)
++      property real angle: root.glassValue("angle",54,360)*Math.PI/180
++      property real clarity: (root.glassAlpha-50)*.006
++      property real frost: root.glassValue("blur",70)/100
++      property color tint: root.toned(root.pool)
+       property real radius: popup.roundness
+       property real lightMode: root.light ? 1 : 0
+@@ -912,5 +940,5 @@
+       property real reveal: popup.phase
+       Behavior on ready { NumberAnimation { duration: 180 } }
+-      fragmentShader: Qt.resolvedUrl("unfurl.frag.qsb")
++      fragmentShader: Qt.resolvedUrl("omaset-glass.frag.qsb")
+     }
+     Rectangle {
+@@ -919,5 +947,5 @@
+       width: parent.width-14
+       height: popup.panelHeight-14
+-      radius: 33
++      radius: popup.roundness
+       color: pane.visible && pane.status !== ShaderEffect.Error ? "transparent" : root.pool
+       border.width: root.liquid ? 0 : 1
+--- motion.lua
++++ motion.lua
+@@ -46,6 +46,14 @@
+ if noMotion then noMotion:close() end
+ if profile == "liquid" and not noMotion and not (o and o.software_rendering_defaults and o.software_rendering_defaults()) then
++  -- Read only bounded integers. Never evaluate a settings file as Lua.
++  local settings = io.open(state .. "/omarchy/control-center/glass.json", "r")
++  local data = settings and settings:read(4096) or ""
++  if settings then settings:close() end
++  local strength = tonumber(data:match('"blur"%s*:%s*(%d+)%s*[,}]'))
++  local match = data:match('"desktop"%s*:%s*1%s*[,}]') and strength and strength <= 100
++  local size = match and math.max(1, math.floor(strength / 20)) or 3
++  local passes = match and (strength < 40 and 1 or strength > 85 and 3 or 2) or 2
+   hl.config({decoration = {blur = {
+-    enabled=true, size=3, passes=2, new_optimizations=true,
++    enabled=not match or strength > 0, size=size, passes=passes, new_optimizations=true,
+     noise=0.012, brightness=0.92, vibrancy=0.2
+   }}})
+--- unfurl.frag
++++ unfurl.frag
+@@ -17,4 +17,8 @@
+     float lightMode;
+     float reveal;
++    vec4 optics;
++    float angle;
++    float clarity;
++    float frost;
+ } u;
+ layout(binding=1) uniform sampler2D paper;
+@@ -98,5 +102,5 @@
+     vec3 normal=normalize(vec3(normalXY,sqrt(max(.045,1.-dot(normalXY,normalXY)))));
+     vec3 ray=refract(vec3(0.,0.,-1.),normal,1./mix(1.48,1.337,liquid));
+-    vec2 lens=pos+ray.xy*(56.+liquid*28.)-.016*p;
++    vec2 lens=pos+(ray.xy*(56.+liquid*28.)-.016*p)*u.optics.y;
+     lens+=liquid*edge*vec2(.06*p.x,-.15*p.y);
+     lens+=bend*vec2(21.,38.)*vec2(-1.,1.);
+@@ -110,8 +114,8 @@
+         vec2 crop=imageSize*max(u.desktop.x/imageSize.x,u.desktop.y/imageSize.y);
+         vec2 uv=.5+(u.origin+lens-.5*u.desktop)/crop;
+-        vec3 sampleColor=texture(paper,clamp(uv,.001,.999)).rgb;
++        vec3 sampleColor=texture(paper,clamp(uv,.001,.999),u.frost*2.).rgb;
+         float luma=dot(sampleColor,vec3(.2126,.7152,.0722));
+-        vec3 reflection=mix(vec3(luma),sampleColor,.14);
+-        glass=mix(glass,reflection,optical*(.54+.24*liquid));
++        vec3 reflection=mix(vec3(luma),sampleColor,.48*u.optics.w);
++        glass=mix(glass,reflection,min(.94,u.optics.x*optical*(.54+.24*liquid)));
+     }
+
+@@ -120,5 +124,5 @@
+     vec3 key=normalize(vec3(delta,84.));
+     float spot=pow(max(0.,dot(normal,normalize(key+vec3(0.,0.,1.)))),19.);
+-    float facing=dot(outward,vec2(-.52,-.854));
++    float facing=dot(outward,-vec2(cos(u.angle),sin(u.angle)));
+     float corner=pow(abs(facing),5.);
+     float rim=1.-smoothstep(.25,1.65,d);
+@@ -140,6 +144,6 @@
+         +glint+.026*(1.-qt_TexCoord0.y);
+     glass *= 1.-inner*.13-groove*.29-lip*.045;
+-    glass=mix(glass,vec3(1.),clamp(white,0.,.98));
+-    float resting=mix(.83,.86,u.lightMode)-.34*edge*depth;
++    glass=mix(glass,vec3(1.),clamp(white*u.optics.z,0.,.98));
++    float resting=min(.98,mix(.83,.86,u.lightMode)-u.clarity)-.34*edge*depth;
+     float clear=.145+.23*edge+.11*inner+.40*glint;
+     float alpha=mix(clear,resting,tintIn);

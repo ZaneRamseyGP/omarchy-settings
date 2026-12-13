@@ -35,6 +35,7 @@ void Backend::watch() {
     auto base = currentDir() + "/../";
     QStringList paths{currentDir(),currentDir()+"/theme.name",shellPath(),QFileInfo(shellPath()).path(),
                       QFileInfo(shellPath()).path()+"/shell.toml",base+"indicators",base+"toggles",base+"toggles/hypr"};
+    paths << Glass::path() << QFileInfo(Glass::path()).absolutePath();
     if (!m_motionPath.isEmpty())
         paths << m_motionPath << QFileInfo(m_motionPath).absolutePath();
     if (m_current == "appearance") {
@@ -116,16 +117,21 @@ void Backend::refresh() {
     const int generation = ++m_generation;
     m_loading = true;
     emit loadingChanged();
-    struct Snapshot { Page page; int size; QString wallpaper; Motion motion; };
+    struct Snapshot { Page page; int size; QString wallpaper; Motion motion; QVariantMap glass; bool linked; };
     background<Snapshot>(this, [id=m_current,loader=m_loader] {
         auto page = loader(id);
         auto wallpaper = page.appearance.value("image").toString();
-        return Snapshot{page,baseSize(),wallpaper.isEmpty() ? wallpaperUrl() : wallpaper,Motion::read()};
+        return Snapshot{page,baseSize(),wallpaper.isEmpty() ? wallpaperUrl() : wallpaper,Motion::read(),Glass::read(),Glass::linked()};
     }, [this,generation](Snapshot loaded) {
         if (generation != m_generation)
             return;
         const bool changed = loaded.page.data() != m_page.data() || loaded.size != m_size ||
                              loaded.wallpaper != m_wallpaper || loaded.motion.profile != m_profile;
+        if (m_glass!=loaded.glass || m_linked!=loaded.linked) {
+            m_glass = loaded.glass;
+            m_linked = loaded.linked;
+            emit glassChanged();
+        }
         m_page = loaded.page;
         m_size = loaded.size;
         m_wallpaper = loaded.wallpaper;
@@ -167,4 +173,22 @@ void Backend::openMenu(QString route) {
             return;
         }
     }
+}
+
+void Backend::saveGlass(QVariantMap values, QVariantMap previous) {
+    if (m_busy || m_loading) return;
+    m_busy = true;
+    emit busyChanged();
+    background<Result>(this, [values,previous] { return Glass::save(values,previous); },
+        [this,values](Result result) {
+            if (result.ok()) {
+                m_glass = values;
+                emit glassChanged();
+                watch();
+            }
+            m_busy = false;
+            emit busyChanged();
+            emit glassSaved(result.error);
+            refresh();
+        });
 }

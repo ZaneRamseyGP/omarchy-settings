@@ -23,7 +23,7 @@ target_compile_options(omaset_core PUBLIC -Wall -Wextra)
 
 qt6_add_shaders(omaset_core glass_shaders
   PREFIX "/" BASE "src" GLSL "100 es,120,150,330" NOHLSL NOMSL
-  FILES src/picture.frag src/glass.frag src/drop.frag src/refraction.frag)
+  FILES src/backdrop.frag src/picture.frag src/glass.frag src/drop.frag src/refraction.frag)
 
 add_executable(omaset src/main.cpp src/resources.qrc)
 target_link_libraries(omaset PRIVATE omaset_core)

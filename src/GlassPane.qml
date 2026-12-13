@@ -10,11 +10,15 @@ Item {
     property bool highlighted: false
     property bool focused: false
     property bool pressed: false
-    readonly property bool liquid: app.liquid
+    // A sample in the editor uses its own wallpaper coordinates.
+    property Item scene: null
+    readonly property bool liquid: app.liquid || !!scene
+    readonly property var style: app.glass
     readonly property bool accelerated: liquid && app.shaders && effect.status !== ShaderEffect.Error
-    readonly property color pool: Qt.tint(app.bg,Qt.alpha(app.contrast,0.58))
+    readonly property color base: Qt.tint(app.bg,Qt.alpha(app.contrast,0.58))
+    readonly property color pool: liquid && style.tint ? Qt.tint(base,Qt.alpha(app.tints[style.tint],0.20)) : base
     readonly property color shade: Qt.tint(pool,Qt.alpha(app.strong,0.018+0.054*hoverAmount+0.036*pressAmount))
-    readonly property real coverage: liquid ? 0.76-depth*0.20 : 0.88
+    readonly property real coverage: liquid ? Math.max(0.20,Math.min(0.98,0.76-depth*0.20+(50-style.transparency)*0.007)) : 0.88
     property real hoverAmount: highlighted ? 1 : 0
     property real pressAmount: pressed ? 1 : 0
     Behavior on hoverAmount { enabled: pane.app.moving; NumberAnimation { duration: 125; easing.type: Easing.OutCubic } }
@@ -42,6 +46,7 @@ Item {
         anchors.fill: parent
         visible: pane.accelerated
         property var paper: pane.app.paper
+        property vector2d crop: pane.app.paperCrop(pane.scene?.width || pane.app.width,pane.scene?.height || pane.app.height)
         property vector2d extent: Qt.vector2d(width,height)
         property vector2d lamp: Qt.vector2d(beam.contact.x,beam.contact.y)
         property color tint: Qt.alpha(pane.shade,pane.coverage)
@@ -50,6 +55,9 @@ Item {
         property real ready: pane.app.paperStrength
         property real lightMode: pane.app.light ? 1 : 0
         property real vertical: GraphicsInfo.api === GraphicsInfo.Vulkan ? 1 : -1
+        property vector4d optics: Qt.vector4d(pane.style.reflection/50,pane.style.refraction/50,pane.style.shine/50,pane.style.saturation/50)
+        property vector4d domain: pane.scene ? Qt.vector4d(pane.x,pane.y,pane.scene.width,pane.scene.height) : Qt.vector4d(0,0,0,0)
+        property real angle: pane.style.angle*Math.PI/180
         property real pressure: pane.pressAmount
         property real proximity: beam.hovered ? 1 : 0
         Behavior on proximity { enabled: pane.app.moving; NumberAnimation { duration: 135; easing.type: Easing.OutCubic } }
