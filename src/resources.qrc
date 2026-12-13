@@ -1,5 +1,7 @@
 <RCC>
     <qresource prefix="/">
+        <file>InsetField.qml</file>
+        <file>PictureMask.qml</file>
         <file>GlassPane.qml</file>
         <file>MotionPicker.qml</file>
         <file>Glyph.qml</file>

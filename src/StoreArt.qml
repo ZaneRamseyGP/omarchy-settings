@@ -53,6 +53,7 @@ Item {
     }
     Image {
         id: cover
+        visible: !mask.active
         anchors.fill: parent
         clip: true
         source: art.visible ? art.entry.artwork || (art.preview ? art.entry.image || "" : "") : ""
@@ -60,5 +61,9 @@ Item {
         asynchronous: true
         fillMode: art.entry.source==="community" && !art.entry.description ? Image.PreserveAspectCrop : Image.PreserveAspectFit
     }
-
+    PictureMask {
+        id: mask
+        picture: cover
+        radius: cover.fillMode===Image.PreserveAspectCrop ? art.app.curve-10 : 0
+    }
 }

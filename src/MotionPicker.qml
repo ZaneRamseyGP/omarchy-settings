@@ -58,7 +58,8 @@ Column {
                 background: Rectangle {
                     radius: 14
                     color: Qt.alpha(option.current ? picker.app.accent : picker.app.strong,
-                                    option.current ? 0.16 : option.hovered ? 0.11 : 0.045)
+                                    option.down ? 0.21 : option.current ? 0.16 : option.hovered ? 0.11 : 0.045)
+                    Behavior on color { enabled: picker.app.moving; ColorAnimation { duration: 100 } }
                     border.color: option.visualFocus ? picker.app.strong : option.current ? picker.app.accent : picker.app.edge
                     border.width: option.visualFocus ? 2 : 1
                 }

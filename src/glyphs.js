@@ -4,7 +4,7 @@
 var symbols = {
     visible:"desktop", background:"image", dockBackground:"image",
     plugins:"apps", look:"code", mode:"displays", scale:"size", rotation:"reload", monitor:"more",
-    sink:"sound", source:"mic", "source.volume":"mic", "sink.volume":"sound", mixer:"more",
+    sink:"sound", source:"mic", "source.mute":"micOff", "source.volume":"mic", "sink.volume":"sound", mixer:"more",
     wifi:"network", connections:"network", profiles:"more", dns:"region", bluetooth:"devices", pair:"devices",
     keyboard:"input", repeat_delay:"clock", repeat_rate:"input", sensitivity:"mouse",
     bindings:"code", touchpad:"mouse", touchscreen:"displays", profile:"power", energy:"power",

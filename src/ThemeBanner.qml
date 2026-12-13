@@ -30,6 +30,7 @@ Rectangle {
 
     Image {
         id: photo
+        visible: !mask.active
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.right: parent.right
@@ -42,6 +43,7 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         clip: true
     }
+    PictureMask { id: mask; picture: photo; radius: banner.radius-9 }
     Image {
         visible: photo.status !== Image.Ready && !!backend.logo
         anchors.centerIn: photo

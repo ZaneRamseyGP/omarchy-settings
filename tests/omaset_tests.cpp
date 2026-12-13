@@ -890,6 +890,23 @@ private slots:
         QTest::keyClick(window,Qt::Key_Right);
         QTRY_COMPARE(volume.load(),46);
         QTRY_VERIFY(!backend.busy() && !backend.loading());
+        // The lens follows the drag without issuing intermediate device
+        // commands or jumping back to the old reading on release.
+        level = item(root,"quick-sink.volume");
+        QVERIFY(level);
+        auto trackPoint = [level](double fraction) {
+            return level->mapToScene({level->width()*fraction, level->height()/2}).toPoint();
+        };
+        QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,trackPoint(.46));
+        QTest::mouseMove(window,trackPoint(.72));
+        QVERIFY(level->property("pressed").toBool());
+        QCOMPARE(volume.load(),46);
+        QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,trackPoint(.72));
+        const int released = qRound(level->property("value").toDouble());
+        QVERIFY(released > 65 && released < 80);
+        QTRY_COMPARE(volume.load(),released);
+        QTRY_VERIFY(!backend.busy() && !backend.loading());
+        QCOMPARE(item(root,"quick-sink.volume")->property("value").toInt(),released);
         click(item(root,"open-bluetooth"));
         QTRY_COMPARE(backend.current(),"devices");
         QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);

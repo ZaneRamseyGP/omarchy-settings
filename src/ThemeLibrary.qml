@@ -205,12 +205,11 @@ Column {
         visible: library.app.expanded
         width: parent.width
         spacing: 6
-        Rectangle {
+        InsetField {
+            app: library.app
             Layout.fillWidth: true
             implicitHeight: library.fs+20
-            color: library.app.surface
-            border.color: filter.activeFocus ? library.app.accent : library.app.edge
-            radius: Math.min(library.app.curve,4)
+            focused: filter.activeFocus
             Glyph { name: "search"; side: 16; ink: library.app.soft; anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter }
             TextInput {
                 id: filter
@@ -259,7 +258,7 @@ Column {
                 Accessible.checked: chosen
                 onClicked: { library.mode = modelData[0]; grid.positionViewAtBeginning() }
                 background: Rectangle {
-                    radius: Math.min(library.app.curve,4)
+                    radius: 11
                     color: chip.chosen ? library.app.accent : chip.hovered ? library.app.hover : library.app.panel
                     border.color: chip.visualFocus ? library.app.strong : "transparent"
                 }
@@ -312,7 +311,7 @@ Column {
                 width: parent.width
                 height: grid.thumb
                 color: "transparent"
-                radius: 7
+                radius: 12
                 border.width: card.chosen || card.visualFocus ? 2 : 1
                 border.color: card.visualFocus ? library.app.strong : card.chosen ? library.app.accent
                              : card.hovered ? library.app.fg : "transparent"

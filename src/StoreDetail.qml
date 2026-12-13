@@ -234,18 +234,25 @@ Item {
                             color: detail.app.soft
                             text: photo.status===Image.Error ? qsTr("Preview unavailable") : qsTr("Loading…")
                         }
-                        Image {
-                            id: photo
+                        Item {
+                            id: preview
                             anchors.fill: parent
-                            asynchronous: true
-                            sourceSize.width: 1440
-                            source: detail.visual
-                            fillMode: Image.PreserveAspectFit
-                            onStatusChanged: {
-                                if (status===Image.Error && source.toString()!==detail.entry.image && detail.entry.image) source=detail.entry.image
-                                if (status===Image.Ready && detail.isTheme)
-                                    grabToImage(result => { if (detail) detail.swatches=detail.storeView.catalog.swatches(result.image) },Qt.size(160,90))
+                            anchors.margins: 9
+                            Image {
+                                id: photo
+                                anchors.fill: parent
+                                visible: !mask.active
+                                asynchronous: true
+                                sourceSize.width: 1440
+                                source: detail.visual
+                                fillMode: Image.PreserveAspectFit
+                                onStatusChanged: {
+                                    if (status===Image.Error && source.toString()!==detail.entry.image && detail.entry.image) source=detail.entry.image
+                                    if (status===Image.Ready && detail.isTheme)
+                                        preview.grabToImage(result => { if (detail) detail.swatches=detail.storeView.catalog.swatches(result.image) },Qt.size(160,90))
+                                }
                             }
+                            PictureMask { id: mask; picture: photo; radius: detail.app.curve-9 }
                         }
                         AbstractButton {
                             id: expandPreview
@@ -288,6 +295,7 @@ Item {
                                 required property string modelData
                                 width: (parent.width+6)/detail.swatches.length-6
                                 height: 28
+                                radius: 5
                                 color: modelData
                                 border.color: Qt.alpha(detail.app.strong,0.15)
                                 ToolTip.visible: swatchHover.hovered
@@ -322,6 +330,7 @@ Item {
                                     depth: 0.18
                                     focused: relatedItem.visualFocus
                                     highlighted: relatedItem.hovered
+                                    pressed: relatedItem.down
                                 }
                                 RowLayout {
                                     anchors.fill: parent; anchors.margins: 12

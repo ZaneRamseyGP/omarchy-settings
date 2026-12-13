@@ -40,6 +40,7 @@ Flickable {
             depth: 0.18
             focused: link.visualFocus
             highlighted: link.hovered
+            pressed: link.down
         }
     }
     component Shelf: Column {
@@ -150,10 +151,13 @@ Flickable {
                     color: discover.app.surface
                     radius: discover.app.curve
                     Skyline {
+                        id: cover
+                        visible: !mask.active
                         anchors.fill: parent
                         anchors.margins: 9
                         app: discover.app
                     }
+                    PictureMask { id: mask; picture: cover; radius: discover.app.curve-9 }
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 9

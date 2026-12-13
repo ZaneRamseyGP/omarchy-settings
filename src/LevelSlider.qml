@@ -13,12 +13,24 @@ Slider {
     from: Number(row?.choices?.[0] || 0)
     to: 100
     stepSize: 1
-    value: Number(row?.value) || 0
+    // Keep the released position until the device reports its new level.
+    property int pending: -1
+    readonly property real reported: pending >= 0 ? pending : Number(row?.value) || 0
+    value: reported
+    Connections {
+        target: backend
+        enabled: level.pending >= 0
+        function onLoadingChanged() { if (!backend.loading) level.pending = -1 }
+    }
     Accessible.name: row?.title || ""
     wheelEnabled: false
     onPressedChanged: if (!pressed && visible && enabled && row?.kind === "slider") {
-        app.change(row,String(Math.round(value)))
-        value = Qt.binding(() => Number(level.row?.value) || 0)
+        const next = Math.round(value)
+        if (next !== Number(row.value) && !backend.busy && !backend.loading) {
+            pending = next
+            app.change(row,String(next))
+        }
+        value = Qt.binding(() => level.reported)
     }
     background: Rectangle {
         x: level.leftPadding
@@ -47,13 +59,13 @@ Slider {
             fragmentShader: "qrc:/refraction.frag.qsb"
         }
         Rectangle {
-            visible: !level.liquid
+            visible: level.enabled && !level.liquid
             LayoutMirroring.enabled: false
             x: level.mirrored ? parent.width-width : 0
             width: height+(parent.width-height)*level.position
             height: parent.height
             radius: height/2
-            opacity: level.enabled ? (level.muted ? 0.6 : 1) : 0.35
+            opacity: level.muted ? 0.6 : 1
             gradient: Gradient {
                 GradientStop { position: 0; color: level.app.fill }
                 GradientStop { position: 1; color: Qt.tint(level.app.fill, Qt.alpha(level.app.contrast,0.13)) }
@@ -70,7 +82,7 @@ Slider {
         }
     }
     handle: Item {
-        visible: !level.liquid
+        visible: level.enabled && !level.liquid
         width: level.thickness
         height: level.thickness
         x: level.leftPadding+level.visualPosition*(level.availableWidth-width)

@@ -53,7 +53,9 @@ void main() {
     float glint=abs(dot(radial,normalize(key.xy)));
     float lip=smoothstep(.91,.972,d);
     float shadow=bell((d-.856)/.076);
-    face=mix(face,vec4(0.,0.,0.,1.),glass*(.28*shadow+.06*rim)+.11*film);
+    // A lighter inner contour keeps idle drops clear on pale panels.
+    float shade=glass*(.28*shadow+.06*rim)*mix(1.,.42,u.activeInk.r*(1.-fill));
+    face=mix(face,vec4(0.,0.,0.,1.),shade+.11*film);
     float shine=glass*(.55*top+.42*lower+lip*(.22+.62*glint)+.12*glint*bell((d-.74)/.065));
     face=mix(face,vec4(1.),min(.95,shine+.32*moving*bell((front-.048)/.057)));
     vec2 uv=.5+.5*(v+ray.xy*.27*lift-.05*press*v-.064*axis*film);

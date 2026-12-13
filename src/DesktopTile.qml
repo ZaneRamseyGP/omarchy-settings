@@ -12,8 +12,10 @@ Item {
     readonly property var tones: scheme.palette?.length ? scheme.palette : [accent]
     readonly property real unit: width / 160
 
-    Rectangle { anchors.fill: parent; color: tile.paper }
+    Rectangle { anchors.fill: parent; radius: 8; color: tile.paper }
     Image {
+        id: wallpaper
+        visible: !mask.active
         anchors.fill: parent
         source: tile.scheme.image
         sourceSize.width: 360
@@ -21,21 +23,28 @@ Item {
         fillMode: Image.PreserveAspectCrop
         clip: true
     }
+    PictureMask { id: mask; picture: wallpaper; radius: 8 }
     Rectangle {
         anchors.fill: parent
+        radius: 8
         color: Qt.alpha(tile.paper,0.09)
     }
 
     Row {
+        id: paletteBar
         visible: !tile.showWindows && !!tile.scheme.palette?.length
         anchors.bottom: parent.bottom
-        width: parent.width
+        anchors.bottomMargin: 5
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 2
+        width: parent.width-14
         Repeater {
             model: tile.tones
             delegate: Rectangle {
                 required property color modelData
-                width: tile.width/tile.tones.length
-                height: 6
+                width: (paletteBar.width-(tile.tones.length-1)*paletteBar.spacing)/tile.tones.length
+                height: 4
+                radius: 2
                 color: modelData
             }
         }

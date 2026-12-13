@@ -228,14 +228,13 @@ Item {
             Type { text: qsTr("Store"); font.bold: true; font.pixelSize: store.fs+6; color: store.app.strong }
             Item { id: tabSlot; visible: !store.narrow; Layout.preferredWidth: nav.implicitWidth; Layout.fillHeight: true }
             Item { Layout.fillWidth: true; visible: !store.narrow }
-            Rectangle {
+            InsetField {
+                app: store.app
                 Layout.fillWidth: true
                 Layout.maximumWidth: 360
                 implicitWidth: 160
                 implicitHeight: store.fs+23
-                color: store.app.surface
-                border.color: query.activeFocus ? store.app.accent : store.app.edge
-                radius: Math.min(11,store.app.curve)
+                focused: query.activeFocus
                 Glyph { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; ink: store.app.soft; side: 16 }
                 TextInput {
                     id: query
@@ -452,13 +451,15 @@ Item {
                 depth: 0.18
                 focused: card.visualFocus || (grid.activeFocus && card.GridView.isCurrentItem)
                 highlighted: card.hovered
+                pressed: card.down
             }
             Rectangle {
                 visible: store.gallery
                 x: 10
                 y: 10
                 width: card.width-20
-                height: grid.imageHeight-8
+                height: Math.max(0,grid.imageHeight-8)
+                radius: store.app.curve-10
                 color: store.app.surface
             }
             StoreArt {
@@ -468,7 +469,7 @@ Item {
                 x: store.gallery ? 10 : store.app.rtl ? card.width-72 : 14
                 y: store.gallery ? 10 : 12
                 width: store.gallery ? card.width-20 : 56
-                height: store.gallery ? grid.imageHeight-8 : 52
+                height: store.gallery ? Math.max(0,grid.imageHeight-8) : 52
             }
             Column {
                 y: store.gallery ? grid.imageHeight+12 : 16
@@ -536,7 +537,11 @@ Item {
         padding: 10
         width: store.width-32
         height: store.height-32
-        background: Rectangle { color: store.app.surface; border.color: store.app.edge; radius: store.app.curve }
+        background: Rectangle {
+            color: store.app.bg
+            radius: store.app.curve
+            GlassPane { anchors.fill: parent; app: store.app; depth: 0.82 }
+        }
         Overlay.modal: Rectangle { color: "#bb000000" }
         onClosed: store.zoomImage = ""
         contentItem: Item {

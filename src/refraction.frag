@@ -44,7 +44,8 @@ vec4 surface(vec2 p, float boundary, float depth, float flow, float press) {
     return vec4(color*a,a);
 }
 void main() {
-    vec2 sz=u.extent;
+    // Scale the optics from the 26 px Overview track to compact rows.
+    vec2 sz=u.extent*(26./max(1.,u.extent.y));
     vec2 uv=(qt_TexCoord0-.5)*sz;
     float r=sz.y*.5, limit=sz.x*.5-r;
     float depth=capsule(uv,limit,r);

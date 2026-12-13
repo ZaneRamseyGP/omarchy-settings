@@ -28,7 +28,9 @@ Column {
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
         onVisualFocusChanged: if (visualFocus) panel.app.reveal(link)
         background: Rectangle {
-            color: link.hovered || link.visualFocus ? Qt.alpha(panel.app.strong,0.07) : "transparent"
+            color: Qt.alpha(panel.app.strong,link.down ? 0.105 : link.hovered || link.visualFocus ? 0.056 : 0)
+            Behavior on color { enabled: panel.app.moving; ColorAnimation { duration: 100 } }
+            border.width: 2
             border.color: link.visualFocus ? panel.app.accent : "transparent"
             radius: 14
         }
@@ -243,6 +245,7 @@ Column {
                 background: GlassPane {
                     app: panel.app
                     highlighted: summary.hovered
+                    pressed: summary.down
                     focused: summary.visualFocus
                 }
                 RowLayout {

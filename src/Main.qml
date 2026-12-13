@@ -53,6 +53,8 @@ ApplicationWindow {
     readonly property bool moving: !theme.reduceMotion && (liquid || backend.motionProfile === "drift")
     readonly property bool shaders: root.GraphicsInfo.api === GraphicsInfo.OpenGL || root.GraphicsInfo.api === GraphicsInfo.Vulkan
     readonly property alias paper: wallpaperTexture
+    property real paperStrength: wallpaperTexture.status === Image.Ready ? 1 : 0
+    Behavior on paperStrength { enabled: win.moving; NumberAnimation { duration: 170 } }
     readonly property string query: search.text.trim().toLowerCase()
     readonly property bool searching: query !== ""
     readonly property var look: backend.page.appearance
@@ -313,8 +315,10 @@ ApplicationWindow {
         focusPolicy: Qt.StrongFocus
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
         background: Rectangle {
-            color: hit.hovered || hit.visualFocus ? win.hover : "transparent"
+            color: Qt.alpha(win.strong,hit.down ? 0.105 : hit.hovered || hit.visualFocus ? 0.056 : 0)
+            Behavior on color { enabled: win.moving; ColorAnimation { duration: 100 } }
             radius: win.curve
+            border.width: 2
             border.color: hit.visualFocus ? win.accent : "transparent"
         }
         onActiveFocusChanged: if (activeFocus && visualFocus && scroll.contentItem && parent && !win.searching && !win.modalOpen && !objectName.startsWith("nav-")) {
@@ -332,11 +336,6 @@ ApplicationWindow {
         ToolTip.delay: 600
         ToolTip.text: description
         Glyph { anchors.centerIn: parent; name: tool.symbol; ink: tool.hovered ? win.accent : win.fg }
-    }
-    component Box: Rectangle {
-        color: win.panel
-        radius: win.curve
-        border.color: win.edge
     }
     component Key: Rectangle {
         property alias label: keycap.text
@@ -364,7 +363,8 @@ ApplicationWindow {
             id: wallpaperTexture
             visible: false
             asynchronous: true
-            sourceSize.width: 1024
+            sourceSize.width: 148
+            smooth: true
             source: win.liquid && win.shaders ? backdrop.source : ""
         }
         // Interpolating a small wallpaper sample gives a soft tint without
@@ -419,8 +419,9 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
             }
-            Box {
+            InsetField {
                 id: findBox
+                app: win
                 parent: win.compact && win.smallSearch ? content : sidebar
                 z: 5
                 anchors.left: parent.left
@@ -428,8 +429,7 @@ ApplicationWindow {
                 anchors.margins: 15
                 y: win.compact && win.smallSearch ? 20 : 72
                 height: Math.max(39,win.fs+22)
-                border.color: search.activeFocus ? win.accent : win.edge
-                color: win.bg
+                focused: search.activeFocus
                 Glyph { id: glass; anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; ink: win.soft; side: 16 }
                 TextInput {
                     id: search
@@ -475,6 +475,7 @@ ApplicationWindow {
                 background: GlassPane {
                     app: win
                     highlighted: storeLink.hovered
+                    pressed: storeLink.down
                     focused: storeLink.visualFocus
                 }
                 RowLayout {
@@ -758,7 +759,12 @@ ApplicationWindow {
                                             }
                                             Component {
                                                 id: standardRow
-                                                Setting { modelData: field.modelData; index: field.index }
+                                                Setting {
+                                                    modelData: field.modelData
+                                                    index: field.index
+                                                    muted: field.modelData.id.endsWith(".volume") &&
+                                                        group.rows.some(r => r.id === field.modelData.id.replace(/volume$/, "mute") && r.value === "on")
+                                                }
                                             }
                                         }
                                     }
@@ -778,7 +784,7 @@ ApplicationWindow {
                 anchors.right: parent.right
                 anchors.margins: content.pad
                 anchors.topMargin: 0
-                spacing: 1
+                spacing: 6
                 clip: true
                 model: win.hits
                 ScrollBar.vertical: ScrollBar {}
@@ -791,7 +797,13 @@ ApplicationWindow {
                     height: 44+win.fs*2
                     onClicked: win.choose(modelData)
                     onVisualFocusChanged: if (visualFocus) results.currentIndex = index
-                    background: Rectangle { color: result.ListView.isCurrentItem || result.visualFocus ? win.selected : result.hovered ? win.hover : win.panel; radius: win.curve }
+                    background: GlassPane {
+                        app: win
+                        depth: 0.18
+                        highlighted: result.hovered
+                        pressed: result.down
+                        focused: result.ListView.isCurrentItem || result.visualFocus
+                    }
                     RowLayout {
                         anchors.fill: parent
                         anchors.margins: 15
@@ -895,11 +907,11 @@ ApplicationWindow {
             height: 1
             color: win.edge
         }
-        Glyph {
+        RoundIcon {
+            app: win
             visible: !diagramRow.workspace
             name: "position"
-            side: 18
-            ink: win.accent
+            side: 34
             anchors.left: parent.left
             anchors.leftMargin: 19
             y: heading.y + (heading.height - height)/2
@@ -907,7 +919,7 @@ ApplicationWindow {
         Column {
             id: heading
             anchors.left: parent.left
-            anchors.leftMargin: diagramRow.workspace ? 19 : 51
+            anchors.leftMargin: diagramRow.workspace ? 19 : 67
             width: parent.width - anchors.leftMargin - (diagramRow.stack ? 19 : options.width + 37)
             y: diagramRow.stack ? 16 : (parent.height-height)/2
             spacing: 3
@@ -1010,6 +1022,7 @@ ApplicationWindow {
         background: GlassPane {
             app: win
             highlighted: tile.hovered
+            pressed: tile.down
             focused: tile.visualFocus
         }
         RowLayout {
@@ -1044,6 +1057,7 @@ ApplicationWindow {
         id: line
         required property int index
         required property var modelData
+        required property bool muted
         readonly property var dataRow: modelData
         readonly property string kind: dataRow.kind
         readonly property int choiceIndex: dataRow.choices.indexOf(dataRow.value)
@@ -1051,6 +1065,17 @@ ApplicationWindow {
             && width >= win.fs*47 && dataRow.labels.every(label => label.length <= 13)
         readonly property bool interactive: !inlineOptions && kind !== "info" && kind !== "meter" && kind !== "slider"
         objectName: "row-"+dataRow.id
+        background: Item {
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 5
+                radius: win.curve-5
+                color: Qt.alpha(win.strong,line.down ? 0.105 : line.hovered || line.visualFocus ? 0.056 : 0)
+                border.color: line.visualFocus ? win.accent : "transparent"
+                border.width: 2
+                Behavior on color { enabled: win.moving; ColorAnimation { duration: 100 } }
+            }
+        }
         Component.onCompleted: win.focusTarget(line,dataRow.id)
         implicitHeight: Math.max(win.fs+44,rowText.implicitHeight+24,shownValue.visible ? shownValue.implicitHeight+24 : 0)
         focusPolicy: interactive || activeFocus ? Qt.StrongFocus : Qt.NoFocus
@@ -1119,8 +1144,10 @@ ApplicationWindow {
                         onClicked: win.change(line.dataRow,modelData)
                         background: Rectangle {
                             radius: Math.min(11,win.curve)
-                            color: sample.current ? win.accent : sample.previewing ? win.hover : win.bg
-                            border.color: sample.visualFocus ? win.strong : sample.previewing ? win.accent : "transparent"
+                            color: sample.current ? win.accent : sample.previewing ? win.hover : Qt.alpha(win.strong,0.045)
+                            border.color: sample.visualFocus ? win.strong : sample.previewing ? win.accent : sample.current ? "transparent" : win.edge
+                            border.width: sample.visualFocus ? 2 : 1
+                            Behavior on color { enabled: win.moving; ColorAnimation { duration: 100 } }
                         }
                         Caption {
                             id: optionText
@@ -1139,11 +1166,10 @@ ApplicationWindow {
                 rightPadding: line.kind === "choice" ? (win.rtl ? 12 : 32) : 0
                 topPadding: 7
                 bottomPadding: 7
-                background: Rectangle {
+                background: InsetField {
+                    app: win
                     visible: line.kind === "choice"
-                    radius: Math.min(11,win.curve)
-                    color: win.bg
-                    border.color: line.hovered || line.visualFocus ? win.accent : Qt.alpha(win.fg,0.28)
+                    highlighted: line.hovered || line.visualFocus
                     Glyph { name: "down"; side: 14; ink: win.accent; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
                 }
                 visible: (line.kind === "choice" && !line.inlineOptions) || line.kind === "info"
@@ -1163,24 +1189,38 @@ ApplicationWindow {
             }
             Rectangle {
                 visible: line.kind==="toggle"
-                property bool on: line.dataRow.value==="on"
+                id: track
+                readonly property bool on: line.dataRow.value==="on"
                 implicitWidth: 42
-                implicitHeight: 22
-                radius: 11
-                color: on ? win.fill : win.edge
+                implicitHeight: 24
+                radius: height/2
+                color: on ? win.fill : Qt.alpha(win.strong,0.14)
+                border.color: Qt.alpha(win.strong,0.12)
                 Rectangle {
-                    x: parent.on !== win.rtl ? 23 : 3
+                    anchors.fill: parent
+                    radius: parent.radius
+                    visible: win.liquid
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.alpha("white",track.on ? 0.16 : 0.08) }
+                        GradientStop { position: 1; color: Qt.alpha("black",track.on ? 0.10 : 0.04) }
+                    }
+                }
+                Rectangle {
+                    width: line.down && win.moving ? 21 : 18
+                    height: 18
+                    radius: 9
+                    x: track.on !== win.rtl ? track.width-width-3 : 3
                     y: 3
-                    width: 16
-                    height: 16
-                    radius: 8
-                    color: parent.on ? win.contrast : win.fg
+                    color: track.on ? win.contrast : win.strong
+                    border.color: Qt.alpha("black",0.085)
+                    Behavior on width { enabled: win.moving; NumberAnimation { duration: 90 } }
                 }
             }
             LevelSlider {
                 id: adjustment
                 app: win
                 row: line.dataRow
+                muted: line.muted
                 thickness: 18
                 visible: line.kind==="slider"
                 Layout.preferredWidth: Math.min(235,line.width*0.33)
@@ -1210,6 +1250,8 @@ ApplicationWindow {
             }
             Caption {
                 visible: line.kind === "slider" || line.kind === "meter"
+                Layout.minimumWidth: win.fs*2.75
+                horizontalAlignment: Text.AlignRight
                 text: (line.kind === "slider" ? Math.round(adjustment.value) : line.dataRow.value)+"%"
                 color: win.fg
                 font.family: win.uiFont
@@ -1226,7 +1268,12 @@ ApplicationWindow {
         focus: true
         Material.roundedScale: theme.radius
         Overlay.modal: Rectangle { color: "#88000000" }
-        background: Rectangle { color: win.bg; border.color: win.accent; border.width: 2; radius: win.curve }
+        background: Rectangle {
+            // Keep underlying labels out of the lens, including at its rim.
+            color: win.bg
+            radius: 23
+            GlassPane { anchors.fill: parent; app: win; radius: parent.radius; depth: 0.82 }
+        }
     }
     Rectangle {
         id: toast
