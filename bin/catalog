@@ -1,0 +1,18 @@
+#!/usr/bin/python3
+"""Refresh the source catalog and merge two-column translation files."""
+import json
+import re
+import sys
+from pathlib import Path
+
+src = Path(__file__).resolve().parents[1] / "src"
+keys = sorted({s for f in src.iterdir() if f.suffix in (".cpp", ".qml", ".h")
+               for s in re.findall(r'\b(?:qsTr|tr)\("([^"]+)"', re.sub(r"(?m)^\s*//.*$", "", f.read_text()))})
+target = src / "i18n"
+(target/"en.json").write_text(json.dumps({k:k for k in keys}, ensure_ascii=False, indent=2)+"\n")
+for file in sys.argv[1:]:
+    rows = [row.split("|") for row in Path(file).read_text().splitlines()]
+    for i,lang in enumerate(["da","ar"], 1):
+        data = json.loads((target/(lang+".json")).read_text()) if (target/(lang+".json")).exists() else {}
+        data.update({row[0]:row[i] for row in rows})
+        (target/(lang+".json")).write_text(json.dumps({k:data[k] for k in keys if k in data}, ensure_ascii=False, indent=2)+"\n")

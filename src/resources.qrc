@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file>Glyph.qml</file>
+        <file>glyphs.js</file>
+        <file>PixelIcon.qml</file>
+        <file>pixels.js</file>
+        <file>ThemeBanner.qml</file>
+        <file>DesktopTile.qml</file>
+        <file>LayoutDiagram.qml</file>
+        <file>SKILL.md</file>
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="omaset.svg">../share/omaset.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+        <file>i18n/ar.json</file>
+    </qresource>
+</RCC>

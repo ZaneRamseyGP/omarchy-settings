@@ -1,0 +1,150 @@
+#include "backend.h"
+
+#include <QDir>
+#include <QFutureWatcher>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QtConcurrentRun>
+
+namespace {
+template<typename T, typename Task, typename Done>
+void background(QObject *owner, Task task, Done done) {
+    auto *watcher = new QFutureWatcher<T>(owner);
+    auto lock = std::make_shared<QEventLoopLocker>();
+    QObject::connect(watcher, &QFutureWatcher<T>::finished, owner, [watcher, lock, done] {
+        watcher->deleteLater();
+        done(watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run(task));
+}
+}
+
+Backend::Backend(Loader loader) : m_loader(std::move(loader)) {
+    m_refresh.setSingleShot(true);
+    m_refresh.setInterval(220);
+    connect(&m_refresh, &QTimer::timeout, this, &Backend::refresh);
+    connect(&m_files, &QFileSystemWatcher::fileChanged, this, [this] { m_refresh.start(); });
+    connect(&m_files, &QFileSystemWatcher::directoryChanged, this, [this] { m_refresh.start(); });
+    watch();
+}
+
+void Backend::watch() {
+    auto base = currentDir() + "/../";
+    QStringList paths{currentDir(),currentDir()+"/theme.name",shellPath(),QFileInfo(shellPath()).path(),
+                      QFileInfo(shellPath()).path()+"/shell.toml",base+"indicators",base+"toggles",base+"toggles/hypr"};
+    for (const auto &path : paths)
+        if (QFileInfo::exists(path) && !m_files.files().contains(path) && !m_files.directories().contains(path))
+            m_files.addPath(path);
+}
+
+QString Backend::logo() const {
+    return readFile(qEnvironmentVariable("OMARCHY_PATH","/usr/share/omarchy")+"/logo.svg");
+}
+
+// Index labels and parent menus only. Omarchy decides visibility, handles
+// hardware conditions and runs the action after a separate user selection.
+void Backend::translateMenus(QString language) {
+    auto root = qEnvironmentVariable("OMARCHY_PATH","/usr/share/omarchy")+"/default/";
+    auto catalog = QJsonDocument::fromJson(readFile(root+"i18n/"+language+"/menu.json").toUtf8()).object();
+    QJsonObject entries;
+    static const QRegularExpression valid("^[a-zA-Z0-9][a-zA-Z0-9._-]*$");
+    for (auto line : readFile(root+"omarchy/omarchy-menu.jsonc").split('\n')) {
+        line = line.trimmed();
+        if (!line.startsWith('"'))
+            continue;
+        if (line.endsWith(','))
+            line.chop(1);
+        auto item = QJsonDocument::fromJson(("{"+line+"}").toUtf8()).object();
+        if (item.size() == 1 && valid.match(item.keys().first()).hasMatch())
+            entries.insert(item.keys().first(),item.begin().value());
+    }
+    auto label = [&](QString key) {
+        return catalog[key].toObject()["label"].toString(entries[key].toObject()["label"].toString());
+    };
+    m_menus.clear();
+    for (auto id : entries.keys()) {
+        QString route = id;
+        while (!route.isEmpty()) {
+            const auto item = entries.value(route).toObject();
+            if (!item.isEmpty() && !item.contains("action") && !item.contains("target") && !item.contains("when"))
+                break;
+            route = route.contains('.') ? route.left(route.lastIndexOf('.')) : QString();
+        }
+        if (route.isEmpty() || label(id).isEmpty())
+            continue;
+        QStringList path;
+        QString part;
+        for (auto piece : route.split('.')) {
+            part += (part.isEmpty() ? "" : ".")+piece;
+            path << label(part);
+        }
+        m_menus.append(QVariantMap{{"title",label(id)},{"path",path.join("  /  ")},{"route",route},
+                                   {"keywords",id+" "+entries[id].toObject()["label"].toString()}});
+    }
+    emit menusChanged();
+    refresh();
+}
+
+void Backend::select(QString id) {
+    if (m_busy || !pageIds().contains(id) || id == m_current)
+        return;
+    m_current = id;
+    m_page = {};
+    emit currentChanged();
+    emit pageChanged();
+    refresh();
+}
+
+void Backend::refresh() {
+    if (m_busy || m_current.isEmpty())
+        return;
+    m_refresh.stop();
+    const int generation = ++m_generation;
+    m_loading = true;
+    emit loadingChanged();
+    background<QPair<Page,int>>(this, [id=m_current,loader=m_loader] {
+        return qMakePair(loader(id),baseSize());
+    }, [this,generation](QPair<Page,int> loaded) {
+        if (generation != m_generation)
+            return;
+        const bool changed = loaded.first.data() != m_page.data() || loaded.second != m_size;
+        m_page = loaded.first;
+        m_size = loaded.second;
+        m_loading = false;
+        watch();
+        if (changed)
+            emit pageChanged();
+        emit loadingChanged();
+    });
+}
+
+void Backend::submit(std::function<Result()> task) {
+    if (m_busy)
+        return;
+    m_busy = true;
+    ++m_generation;
+    emit busyChanged();
+    background<Result>(this, task, [this](Result result) {
+        m_busy = false;
+        emit busyChanged();
+        if (!result.ok())
+            emit message(result.error,true);
+        refresh();
+    });
+}
+
+void Backend::apply(QString id, QString value, bool confirmed) {
+    if (m_loading)
+        return;
+    submit([page=m_page,id,value,confirmed]{ return page.apply(id,value,confirmed,true); });
+}
+
+void Backend::openMenu(QString route) {
+    for (const auto &item : std::as_const(m_menus)) {
+        if (item.toMap()["route"] == route) {
+            submit([route]{ return run({"omarchy","menu","summon",route},5000); });
+            return;
+        }
+    }
+}

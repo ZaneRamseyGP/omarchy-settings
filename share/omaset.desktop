@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Omarchy Settings
+Name[da]=Omarchy-indstillinger
+Name[ar]=إعدادات Omarchy
+Comment=Manage the desktop, devices and system preferences
+Comment[da]=Administrer skrivebord, enheder og system
+Comment[ar]=إدارة سطح المكتب والأجهزة وتفضيلات النظام
+Exec=omaset open
+Icon=omaset
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=preferences;configuration;themes;display;network;sound;
+StartupWMClass=omaset

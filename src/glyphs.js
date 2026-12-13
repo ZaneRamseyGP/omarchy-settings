@@ -1,0 +1,88 @@
+.pragma library
+
+// Commands, including per-device IDs, share the same symbol wherever they appear.
+var symbols = {
+    visible:"desktop", background:"image", dockBackground:"image",
+    plugins:"apps", look:"code", mode:"displays", scale:"size", rotation:"reload", monitor:"more",
+    sink:"sound", source:"mic", "source.volume":"mic", "sink.volume":"sound", mixer:"more",
+    wifi:"network", connections:"network", profiles:"more", dns:"region", bluetooth:"devices", pair:"devices",
+    keyboard:"input", repeat_delay:"clock", repeat_rate:"input", sensitivity:"mouse",
+    bindings:"code", touchpad:"mouse", touchscreen:"displays", profile:"power", energy:"power",
+    saver:"displays", awake:"brightness", screensaver:"clock", browser:"region", defaults:"more",
+    password:"lock", language:"region", formats:"reminders", zone:"clock", disks:"storage", snapshot:"history",
+    hostname:"displays", resources:"speed", motion:"animations", dictation:"mic", setup:"more", trigger:"terminal",
+    learn:"manual"
+}
+function symbolFor(row) {
+    if (row.kind === "meter") return "storage"
+    const id = row.icon || row.id || "system"
+    const key = id.split(".").pop().split(":")[0]
+    return symbols[id] || symbols[key] || (paths[key] ? key : "system")
+}
+
+var paths = {
+    brand: "M1 10V1h9v3H4v6zM14 23H1V13h3v7h10zM13 1h10v22h-6v-3h3V4h-7zM7 6h11v12H7z",
+    appearance: "M12 3a9 9 0 1 0 0 18c3 0 0-4 2-5s7 1 7-5a9 9 0 0 0-9-8Z M7 11v.6M10 7v.6M15 7v.6M18 11v.6",
+    desktop: "M3 4h18v16H3zM3 9h18M7 16h10",
+    windows: "M3 4h18v16H3zM11 4v16M11 12h10",
+    notifications: "M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 2 4 0",
+    network: "M2 8q10-9 20 0M5 12q7-7 14 0M8.5 15.5q3.5-3 7 0M12 19h.01",
+    devices: "M6 6l12 11-6 5V2l6 5L6 18",
+    displays: "M3 4h18v13H3zM12 17v4M8 21h8",
+    sound: "M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q6 7 0 14",
+    input: "M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8",
+    power: "M2 6h18v12H2zM22 10v4M12 8.5l-3 4h4l-3 3",
+    apps: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    security: "M12 2l8 3v7q0 6-8 10-8-4-8-10V5zM8.5 12l2.5 2.5 5-5",
+    region: "M3 12a9 9 0 1 0 18 0 9 9 0 1 0 -18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18",
+    storage: "M2 14l3-10h14l3 10v6H2zM2 14h20M6 17h.1M10 17h.1",
+    accessibility: "M10 4a2 2 0 1 0 4 0 2 2 0 1 0 -4 0M3 8l9 2 9-2M12 10v4l-5 7M12 14l5 7",
+    system: "M3 12a9 9 0 1 0 18 0 9 9 0 1 0 -18 0M12 11v5M12 7.5v.5",
+    more: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+    search: "M3 10a7 7 0 1 0 14 0 7 7 0 1 0 -14 0M15 15l6 6",
+    reload: "M20 10a8.5 8.5 0 1 0 -1 7M20 4v6h-6",
+    help: "M3 12a9 9 0 1 0 18 0 9 9 0 1 0 -18 0M9 9a3 3 0 1 1 5 2q-2 1-2 3M12 17v.2",
+    close: "M6 6l12 12M18 6L6 18",
+    open: "M6 18L18 6M7 6h11v11",
+    next: "M9 5l7 7-7 7",
+    down: "M5 9l7 7 7-7",
+    check: "M4 12l5 5L20 6",
+    image: "M3 4h18v16H3zM3 17l5-5 3 3 4-5 6 6M8 8h.2",
+    font: "M5 7V4h14v3M12 4v16M8 20h8",
+    size: "M2 19L8 4l6 15M4 14h8M15 10q6-3 6 2v7m0-5q-7-1-6 3 1 4 6 0",
+    icons: "M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5",
+    menu: "M3 6h18M3 12h18M3 18h18",
+    keys: "M3 5h18v14H3zM7 8v8m10-8v8M5 10h14m-14 4h14",
+    position: "M4 12h16m-3-3 3 3-3 3M7 9l-3 3 3 3M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3",
+    account: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2q0-5 8-5t8 5v2",
+    cpu: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
+    memory: "M2 6h20v11H2zM6 10v3m4-3v3m4-3v3m4-3v3M5 17v3m4-3v3m6-3v3m4-3v3",
+    ethernet: "M3 5h18v12h-6v3H9v-3H3zM8 5v5m4-5v5m4-5v5",
+    clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2",
+    corners: "M4 20V9a5 5 0 0 1 5-5h11M10 20h2m5 0h3v-3m0-5v-2",
+    opacity: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 3v18M15 4v16M18 6v12",
+    gaps: "M3 5h7v14H3zM14 5h7v14h-7z",
+    animations: "M5 5h4m-7 7h6m-3 7h4M11 5l10 7-10 7z",
+    code: "M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+    terminal: "M3 4h18v16H3zM7 9l3 3-3 3m6 0h4",
+    editor: "M3 21l1-5L17 3l4 4L8 20zM14 6l4 4",
+    install: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+    remove: "M3 6h18M9 6V3h6v3m-9 0v15h12V6m-8 4v7m4-7v7",
+    update: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
+    files: "M2 5h8l2 3h10v12H2zM2 11h20",
+    lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
+    camera: "M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+    speed: "M3 18a10 10 0 1 1 18 0M12 15l5-6M7 13h.1M9 9h.1",
+    brightness: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
+    night: "M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z",
+    mic: "M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4",
+    mute: "M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6",
+    history: "M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2",
+    printers: "M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6zM17 10h1",
+    visibility: "M2 12q10-15 20 0-10 15-20 0zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+    manual: "M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15",
+    mouse: "M5 10a7 7 0 1 1 14 0v4a7 7 0 1 1-14 0zM12 7v3",
+    startup: "M12 2v9M6 6a9 9 0 1 0 12 0",
+    reminders: "M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-8 7 3 3 5-5",
+    dnd: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M7 12h10"
+}

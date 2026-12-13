@@ -1,0 +1,475 @@
+#include "settings.h"
+#include "theme.h"
+#include "input.h"
+#include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocale>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QStorageInfo>
+#include <QTimeZone>
+#include <QUrl>
+
+namespace {
+constexpr auto tr = [](const char *s) { return QCoreApplication::translate("Settings", s); };
+QString get(Args cmd) { return run(cmd).output; }
+QStringList lines(Args cmd) { return get(cmd).split('\n', Qt::SkipEmptyParts); }
+QString state(bool enabled) { return enabled ? "on" : "off"; }
+bool flag(QString name) { return QFileInfo::exists(currentDir() + "/../toggles/" + name); }
+Args oma(QString route) { return Args{"omarchy"} + route.split(' '); }
+Args panel(QString name) { return oma("shell shell summon omarchy." + name); }
+Args menu(QString name) { return oma("menu summon " + name); }
+Args terminal(QString cmd) { return oma("launch tui " + cmd); }
+
+QString pretty(QString name) {
+    QStringList words = name.replace('_','-').split('-', Qt::SkipEmptyParts);
+    for (auto &w : words)
+        w[0] = w[0].toUpper();
+    return words.join(' ');
+}
+
+QString wallpaper(QString dir) {
+    QDir bg(dir + "/backgrounds");
+    const auto files = bg.entryList({"*.webp", "*.jpg", "*.png", "*.jpeg"}, QDir::Files, QDir::Name);
+    if (!files.isEmpty())
+        return bg.absoluteFilePath(files.first());
+    return QFileInfo::exists(dir + "/preview.png") ? dir + "/preview.png" : QString();
+}
+
+QString currentWallpaper() {
+    QString background = QFileInfo(currentDir() + "/background").canonicalFilePath();
+    if (!QStringList{"png","jpg","jpeg","webp"}.contains(QFileInfo(background).suffix().toLower()))
+        background = wallpaper(currentDir() + "/theme");
+    return background;
+}
+
+void appearance(Page &p) {
+    auto current = readFile(currentDir() + "/theme.name");
+    auto installed = lines(oma("theme list --folders"));
+    const QString root = qEnvironmentVariable("OMARCHY_PATH", "/usr/share/omarchy");
+    if (current.isEmpty()) {
+        auto colors = readFile(currentDir()+"/theme/colors.toml");
+        for (const auto &name : installed) {
+            if (!colors.isEmpty() && colors == readFile(root+"/themes/"+name+"/colors.toml")) {
+                current = name;
+                break;
+            }
+        }
+    }
+    QStringList displayOrder;
+    for (const auto &name : QStringList{current, "tokyo-night", "catppuccin", "gruvbox", "nord", "everforest"} + installed) {
+        static const QRegularExpression valid("^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$");
+        if (valid.match(name).hasMatch() && installed.contains(name) && !displayOrder.contains(name))
+            displayOrder << name;
+    }
+    QVariantList cards;
+    for (const auto &name : displayOrder) {
+        auto dir = QDir::homePath() + "/.config/omarchy/themes/" + name;
+        if (!QFileInfo(dir).isDir())
+            dir = root + "/themes/" + name;
+        const auto scheme = Theme::readThemeColors(dir + "/colors.toml");
+        const auto &colors = scheme.colors;
+        QVariantMap preview;
+        for (auto key : {"background", "dark_background", "bright_foreground", "accent", "selection",
+                         "red", "orange", "yellow", "green", "cyan", "blue", "magenta"})
+            if (colors.contains(key))
+                preview.insert(key, colors.value(key).name());
+        QStringList palette;
+        for (auto key : {"red", "orange", "yellow", "green", "blue", "magenta"})
+            if (colors.contains(key))
+                palette << colors[key].name();
+        const auto foreground = colors.value("foreground", Theme::textOn(colors.value("background")));
+        if (colors.contains("background"))
+            preview.insert("foreground", foreground.name());
+        const auto accent = colors.value("accent", foreground);
+        cards.append(QVariantMap{{"name", pretty(name)}, {"id", name}, {"palette", palette},
+                                 {"colors", preview}, {"light", scheme.light},
+                                 {"onAccent", Theme::textOn(accent).name()},
+                                 {"image", QUrl::fromLocalFile(wallpaper(dir)).toString()}});
+    }
+    auto background = currentWallpaper();
+    if (background.isEmpty() && !cards.isEmpty() && displayOrder.first()==current)
+        background = QUrl(cards.first().toMap()["image"].toString()).toLocalFile();
+    p.appearance = {{"name", pretty(current)}, {"id", current}, {"cards", cards},
+                    {"image", QUrl::fromLocalFile(background).toString()}};
+    p.actions["theme"] = {displayOrder, [](QString v) { return run(oma("theme set") + Args{v}, 120000); }, {}};
+    p.actions["wallpaper"] = {{""}, [](QString) {
+        return run(panel("image-picker") + Args{"{\"source\":\"backgrounds\"}"});
+    }, {}, true};
+    p.group(tr("Interface"));
+    p.choice("font", tr("Monospace font"), {}, get(oma("font current")), lines(oma("font list")), oma("font set"));
+    QStringList sizes, labels;
+    for (int i = 9; i <= 20; ++i) {
+        sizes << QString::number(i);
+        labels << QString::number(i) + " px";
+    }
+    p.choice("size", tr("Text size"), tr("Shell, terminals and GTK apps"), QString::number(baseSize()),
+             sizes, oma("display text size"), labels);
+    p.choice("icons", tr("App icons"), {}, get(oma("icons current")), lines(oma("icons list")), oma("icons set"));
+}
+
+void desktop(Page &p) {
+    const QStringList sides{"top","bottom","left","right"};
+    const QStringList names{tr("Top"),tr("Bottom"),tr("Left"),tr("Right")};
+    const auto bar = get(oma("bar position"));
+    p.group(tr("Menu bar"));
+    p.toggle("visible", tr("Show menu bar"), {}, state(!flag("bar-off")), oma("toggle bar"), {}, true);
+    p.choice("position", tr("Position"), {}, bar, sides, oma("bar position"), names);
+    p.choice("background", tr("Background"), {}, get(oma("bar background")), {"opaque","glassy","none"},
+             oma("bar background"), {tr("Opaque"),tr("Glassy"),tr("Clear")});
+    const bool vertical = bar == "left" || bar == "right";
+    const QString key = vertical ? "verticalFormat" : "format";
+    const QStringList formats = vertical ? QStringList{"HH\n—\nmm","h\n—\nmm\nAP","HH\nmm"}
+                                         : QStringList{"dddd HH:mm","dddd h:mm AP","HH:mm","h:mm AP","yyyy-MM-dd HH:mm"};
+    p.choice("clock", tr("Clock format"), {}, get(oma("bar get omarchy.clock " + key)), formats,
+             oma("bar set omarchy.clock " + key), vertical ? QStringList{"14 — 30","2 — 30 PM","14 30"} :
+             QStringList{tr("Sunday 14:30"),tr("Sunday 2:30 PM"),"14:30","2:30 PM","2026-05-03 14:30"});
+    p.group(tr("Dock"));
+    QStringList positions = sides, labels = names;
+    if (!flag("bar-off") && sides.contains(bar) && get(oma("dock position")) != bar) {
+        labels.removeAt(sides.indexOf(bar));
+        positions.removeAll(bar);
+    }
+    p.choice("dockPosition", tr("Position"), {}, get(oma("dock position")), positions, oma("dock position"), labels);
+    p.choice("visibility", tr("Visibility"), {}, get(oma("dock visibility")), {"always","first-app","hidden","off"},
+             oma("dock visibility"), {tr("Always"),tr("Empty workspaces"),tr("On hover"),tr("Off")});
+    p.choice("dockBackground", tr("Background"), {}, get(oma("dock background")), {"auto","glassy","none"},
+             oma("dock background"), {tr("Automatic"),tr("Glassy"),tr("Clear")});
+    p.group(tr("Extensions"));
+    p.open("plugins", tr("Shell plugins"), tr("Add, enable or disable widgets"), menu("setup.plugin"));
+}
+
+void windows(Page &p) {
+    p.appearance["image"] = QUrl::fromLocalFile(currentWallpaper()).toString();
+    p.group(tr("Window manager"));
+    p.choice("layout", tr("Workspace layout"), tr("Applies to empty workspaces"),
+             get(oma("hyprland workspace layout default")), {"dwindle","floating","scrolling"},
+             oma("hyprland workspace layout default"), {tr("Tiling"),tr("Floating"),tr("Scrolling")});
+    p.choice("corners", tr("Window corners"), {}, get(oma("hyprland corners")), {"theme","sharp","rounded"},
+             oma("hyprland corners"), {tr("Follow theme"),tr("Sharp"),tr("Rounded")});
+    p.choice("opacity", tr("Window opacity"), {}, get(oma("hyprland window transparency")),
+             {"opaque","transparent","glassy"}, oma("hyprland window transparency"),
+             {tr("Opaque"),tr("Transparent"),tr("Glassy")});
+    p.toggle("gaps", tr("Window gaps"), {}, state(!flag("hypr/window-no-gaps.lua")),
+             oma("hyprland toggle window-no-gaps"), {}, true);
+    p.toggle("animations", tr("Animations"), tr("Includes blur and shadows"),
+             state(!run({"omarchy-hyprland-animations-off"}).ok()), oma("toggle animations"));
+    p.group(tr("Advanced"));
+    p.open("look", tr("Hyprland appearance"), "looknfeel.lua", oma("launch editor") + Args{QDir::homePath()+"/.config/hypr/looknfeel.lua"}, {}, true);
+}
+
+void displays(Page &p) {
+    const auto monitors = QJsonDocument::fromJson(get({"hyprctl","-j","monitors"}).toUtf8()).array();
+    for (auto entry : monitors) {
+        const auto m = entry.toObject();
+        auto name = m["name"].toString();
+        static const QRegularExpression connector("^[a-zA-Z0-9][a-zA-Z0-9._-]*$");
+        if (!connector.match(name).hasMatch())
+            continue;
+        p.group(name + "   " + m["model"].toString());
+        const auto warn = tr("This changes the display immediately and persists after restart.");
+        auto monitor = [name](QString route) { return oma("hyprland monitor " + route + " --monitor") + Args{name}; };
+        QStringList modes;
+        static const QRegularExpression validMode("^[0-9]+x[0-9]+@[0-9]+(\\.[0-9]+)?$");
+        for (auto mode : m["availableModes"].toArray()) {
+            auto text = mode.toString().remove("Hz");
+            if (validMode.match(text).hasMatch())
+                modes << text;
+        }
+        auto mode = QString("%1x%2@%3").arg(m["width"].toInt()).arg(m["height"].toInt())
+                        .arg(m["refreshRate"].toDouble(),0,'f',2);
+        p.choice(name+".mode", tr("Resolution and refresh rate"), {}, mode, modes, monitor("resolution"), {}, warn);
+        const auto actualScale = QString::number(m["scale"].toDouble());
+        QStringList factors{"1","1.25","1.5","1.6","1.75","2","2.5","3"};
+        if (!factors.contains(actualScale) && m["scale"].toDouble() >= 1 && m["scale"].toDouble() <= 4)
+            factors.prepend(actualScale);
+        QStringList percentages;
+        for (auto scale : factors)
+            percentages << QString::number(qRound(scale.toDouble()*100))+"%";
+        p.choice(name+".scale", tr("Scale"), {}, actualScale, factors, monitor("scaling"), percentages, warn);
+        if (m["transform"].toInt() < 4)
+            p.choice(name+".rotation", tr("Rotation"), {}, QString::number(m["transform"].toInt()*90),
+                     {"0","90","180","270"}, monitor("rotate"), {"0°","90°","180°","270°"}, warn);
+    }
+    p.group(tr("Screen"));
+    if (monitors.isEmpty())
+        p.info(tr("Displays"), tr("No active Hyprland output"));
+    const auto brightness = get({"brightnessctl","-m","-c","backlight","info"}).section(',',3,3).remove('%');
+    p.slider("brightness",tr("Brightness"),{},brightness.isEmpty() ? -1 : brightness.toInt(),
+             {"brightnessctl","-c","backlight","set"}, 5);
+    auto night = QJsonDocument::fromJson(get(oma("toggle nightlight --status")).toUtf8()).object();
+    if (!monitors.isEmpty() && night["enabled"].isBool()) {
+        p.row("night", tr("Night light"), tr("Warm the screen after dark"), "toggle", state(night["enabled"].toBool()));
+        p.actions["night"] = {{"on","off"}, [](QString value) {
+            auto current = QJsonDocument::fromJson(get(oma("toggle nightlight --status")).toUtf8()).object();
+            if (!current["enabled"].isBool())
+                return Result{{},tr("Night light unavailable")};
+            return state(current["enabled"].toBool()) == value ? Result{} : run(oma("toggle nightlight"), 8000);
+        }, {}};
+    }
+    p.open("monitor",tr("Display controls"),tr("Open the Omarchy monitor panel"),panel("monitor"));
+}
+
+void sound(Page &p) {
+    for (bool output : {true, false}) {
+        p.group(output ? tr("Output") : tr("Input"));
+        QString type = output ? "sink" : "source";
+        auto selected = get({"pactl","get-default-"+type});
+        auto active = output ? get(oma("audio output sink")) : selected;
+        auto devices = QJsonDocument::fromJson(get({"pactl","-f","json","list",type+"s"}).toUtf8()).array();
+        QStringList names, labels;
+        QJsonObject current;
+        for (auto value : devices) {
+            auto device = value.toObject();
+            auto name = device["name"].toString();
+            if (name.isEmpty() || name.endsWith(".monitor") || name.startsWith('-'))
+                continue;
+            names << name;
+            labels << device["description"].toString(name);
+            if (name == active)
+                current = device;
+        }
+        p.choice(type,tr("Device"),{},selected,names,{"pactl","set-default-"+type},labels);
+        if (current.isEmpty())
+            continue;
+        auto channels = current["volume"].toObject();
+        int volume = -1;
+        for (auto channel : channels)
+            volume = qMax(volume, qRound(100.0 * channel.toObject()["value"].toInt() / 65536));
+        p.slider(type+".volume",output ? tr("Volume") : tr("Microphone level"),{},volume,
+                 {"pactl","set-"+type+"-volume",active});
+        p.toggle(type+".mute",output ? tr("Mute speakers") : tr("Mute microphone"),{},
+                 state(current["mute"].toBool()),{"pactl","set-"+type+"-mute",active});
+    }
+    p.group(tr("Mixer"));
+    p.open("mixer",tr("App volume and routing"),{},panel("audio"));
+}
+
+void network(Page &p) {
+    p.group(tr("Connections"));
+    auto radio = get({"nmcli","radio","wifi"});
+    p.toggle("wifi","Wi-Fi",{},radio.isEmpty() ? QString() : state(radio=="enabled"),{"nmcli","radio","wifi"},
+             tr("Changing Wi-Fi can disconnect an active network."));
+    for (const auto &line : lines({"nmcli","-t","-e","no","-f","DEVICE,TYPE,CONNECTION","device"})) {
+        auto kind = line.section(':',1,1);
+        if (kind=="wifi" || kind=="ethernet" || kind=="wireguard" || kind=="tun")
+            p.info(line.section(':',0,0),line.section(':',2).isEmpty() ? tr("Disconnected") : line.section(':',2),
+                   {}, kind=="wifi" ? "network" : kind=="ethernet" ? "ethernet" : "security");
+    }
+    p.open("connections",tr("Available networks"),tr("Join Wi-Fi or switch connections"),panel("network"));
+    p.open("profiles",tr("Network profiles"),"NetworkManager",terminal("nmtui"),{},true);
+    p.group(tr("Advanced"));
+    p.open("dns",tr("DNS provider"),get(oma("dns")),menu("setup.network.dns"));
+    p.open("speed",tr("Network speed test"),{},panel("speedtest"));
+}
+
+void devices(Page &p) {
+    p.group(tr("Bluetooth"));
+    auto adapter = get({"bluetoothctl","show"});
+    p.toggle("bluetooth",tr("Bluetooth power"),{},adapter.isEmpty() ? QString() : state(adapter.contains("Powered: yes")),
+             oma("bluetooth power"),tr("Bluetooth keyboards, mice and headphones may disconnect."));
+    for (auto line : lines({"bluetoothctl","devices","Connected"}))
+        p.info(line.section(' ',2),tr("Connected"),{},"devices");
+    p.open("pair",tr("Pair and manage devices"),{},panel("bluetooth"));
+    p.group(tr("Printers"));
+    for (auto line : lines({"lpstat","-a"}))
+        p.info(line.section(' ',0,0),line.section(' ',1,2),{},"printers");
+    p.open("printers",tr("Printers and queues"),"CUPS",{"system-config-printer"},{},true);
+}
+
+void input(Page &p) {
+    p.group(tr("Keyboard"));
+    p.open("keyboard",tr("Keyboard layouts"),{},oma("setup keyboard"),{},true);
+    p.open("input",tr("Input methods"),tr("Chinese, Japanese and Korean"),terminal("omarchy setup input"),{},true);
+    p.open("keys",tr("Keyboard shortcuts"),tr("Search active keybindings"),oma("menu keybindings"),{},true);
+    auto editor = [&](QString id, QString title) {
+        p.open(id,title,id+".lua",oma("launch editor")+Args{QDir::homePath()+"/.config/hypr/"+id+".lua"},{},true);
+    };
+    inputControls(p,true);
+    editor("bindings",tr("Edit shortcuts"));
+    p.group(tr("Mouse and touch"));
+    for (QString kind : {"touchpad","touchscreen"}) {
+        const auto device = get({"omarchy-hw-"+kind});
+        p.toggle(kind, kind == "touchpad" ? tr("Touchpad") : tr("Touchscreen"),device,
+                 device.isEmpty() ? QString() : state(!flag("hypr/"+kind+"-disabled-name")),
+                 oma("device "+kind),tr("Make sure you have another pointing device."));
+    }
+    inputControls(p,false);
+    editor("input",tr("Advanced input settings"));
+}
+
+void idleControls(Page &p) {
+    auto idle = QJsonDocument::fromJson(readFile(shellPath()).toUtf8()).object()["idle"].toObject();
+    p.toggle("saver",tr("Screensaver"),{},state(!flag("screensaver-off")),oma("toggle screensaver-off"),{},true);
+    for (QString key : {"screensaver","lock"}) {
+        QStringList times{"60","120","150","180","300","600","900","1800","3600"};
+        QStringList labels;
+        for (auto t : times)
+            labels << tr("%1 min").arg(QLocale().toString(t.toDouble()/60,'g',3));
+        auto title = key == "lock" ? tr("Lock after") : tr("Screensaver after");
+        const int value = idle[key].toInt(-1);
+        if (value < 0) {
+            p.info(title,{}, "shell.json");
+            continue;
+        }
+        if (!times.contains(QString::number(value)) && value >= 30 && value <= 3600) {
+            times << QString::number(value);
+            labels << tr("%1 min").arg(QLocale().toString(value/60.0,'g',3));
+        }
+        auto confirm = key == "lock" ? tr("This changes when your computer locks automatically.") : QString();
+        p.row(key,title,tr("From the start of inactivity"),"choice",QString::number(value),times,labels,confirm);
+        p.actions[key] = {times,[key](QString v){ return updateIdle(shellPath(),key,v.toInt()); },confirm};
+    }
+}
+
+void power(Page &p) {
+    p.group(tr("Energy"));
+    QDir supplies("/sys/class/power_supply");
+    for (auto name : supplies.entryList({"BAT*"},QDir::Dirs))
+        p.info(name,readFile(supplies.filePath(name+"/capacity"))+"%",readFile(supplies.filePath(name+"/status")),"power");
+    p.choice("profile",tr("Power profile"),{},get({"powerprofilesctl","get"}),lines(oma("powerprofiles list")),
+             oma("powerprofiles set autodetect"));
+    p.open("energy",tr("Battery and power controls"),{},panel("power"));
+    p.group(tr("Idle and lock"));
+    p.toggle("awake",tr("Stay awake"),tr("Pause automatic locking and the screensaver"),
+             state(QFileInfo::exists(currentDir()+"/../indicators/stay-awake")),oma("toggle idle"),
+             tr("Stay awake prevents automatic locking while enabled."));
+    idleControls(p);
+}
+
+void apps(Page &p) {
+    p.group(tr("Default apps"));
+    const QMap<QString,QString> commands{{"chrome","google-chrome-stable"},{"zen","zen-browser"},{"edge","microsoft-edge-stable"}};
+    auto app = [&](QString key,QString title,QStringList options) {
+        options.removeIf([&](QString v) { return QStandardPaths::findExecutable(commands.value(v,v)).isEmpty(); });
+        auto route = oma("default "+key);
+        p.choice(key,title,{},get(route),options,route);
+    };
+    app("browser",tr("Web browser"),{"chrome","chromium","firefox","brave","brave-origin","edge","zen","ladybird"});
+    app("terminal",tr("Terminal"),{"alacritty","foot","ghostty","kitty"});
+    app("editor",tr("Text editor"),{"plain","nvim","code","zeditor","subl","helix","vim","emacs","cursor"});
+    p.group(tr("Software"));
+    p.open("install",tr("Install apps"),{},menu("install"));
+    p.open("remove",tr("Remove apps"),{},menu("remove"));
+    p.open("defaults",tr("More defaults"),tr("Install alternatives or select dictation"),menu("setup.default"));
+    p.open("startup",tr("Startup apps"),"autostart.lua",oma("launch editor")+Args{QDir::homePath()+"/.config/hypr/autostart.lua"},{},true);
+}
+
+void notifications(Page &p) {
+    p.group(tr("Notifications"));
+    p.toggle("dnd",tr("Do not disturb"),tr("Silence incoming notifications"),get(oma("shell notifications isDnd")),
+             oma("shell notifications setDnd"));
+    p.open("history",tr("Notification history"),{},oma("shell notifications showHistory"));
+    p.group(tr("Reminders"));
+    p.open("reminders",tr("Show reminders"),{},oma("reminder show"));
+}
+
+void security(Page &p) {
+    p.group(tr("Account"));
+    p.info(tr("User"),qEnvironmentVariable("USER"),{},"account");
+    p.open("password",tr("Change password"),tr("Opens a terminal"),terminal("passwd"),{},true);
+    p.open("lock",tr("Lock now"),{},oma("system lock"),tr("Lock this session now?"),true);
+    p.group(tr("Authentication"));
+    p.open("security",tr("Sign-in and security"),tr("Fingerprint, security keys, SSH and Secure Boot"),menu("setup.security"));
+    auto camera = QJsonDocument::fromJson(get(oma("camera status --json")).toUtf8()).object();
+    if (camera["installed"].toBool())
+        p.open("camera",tr("Camera controls"),{},panel("camera"));
+    else
+        p.info(tr("Camera tuning"),tr("Unavailable"));
+}
+
+void region(Page &p) {
+    p.group(tr("Language and region"));
+    p.open("language",tr("Desktop language"),get(oma("language")),menu("setup.region.language"));
+    p.open("formats",tr("Regional formats"),tr("Dates, numbers and units"),Args{"omarchy-menu-region-formats"},{},true);
+    p.group(tr("Date and time"));
+    p.open("zone",tr("Time zone"),QString::fromUtf8(QTimeZone::systemTimeZoneId()),terminal("omarchy menu timezone"),{},true);
+    p.info(tr("Network time"),get({"timedatectl","show","-p","NTP","--value"}));
+    p.open("clock",tr("Clock format"),{},menu("appearance.top-bar.indicators.clock"));
+}
+
+void storage(Page &p) {
+    p.group(tr("Disk usage"));
+    QSet<QByteArray> seen;
+    for (const auto &disk : QStorageInfo::mountedVolumes()) {
+        if (!disk.isReady() || disk.bytesTotal()<=0 || !disk.device().startsWith("/dev/") || seen.contains(disk.device()))
+            continue;
+        seen << disk.device();
+        auto used = disk.bytesTotal()-disk.bytesAvailable();
+        p.row({},disk.rootPath(),tr("%1 of %2 used").arg(QLocale().formattedDataSize(used),QLocale().formattedDataSize(disk.bytesTotal())),
+              "meter",QString::number(qRound(100.0*used/disk.bytesTotal())));
+    }
+    if (seen.isEmpty())
+        p.info(tr("Disks"),{});
+    p.group(tr("Storage tools"));
+    p.open("disks",tr("Manage disks"),"GNOME Disks",{"gnome-disks"},{},true);
+    p.open("files",tr("Home folder"),{},oma("launch files"),{},true);
+    p.open("snapshot",tr("Create a system snapshot"),"Snapper",terminal("omarchy snapshot create"),
+           tr("Create a snapshot on this computer?"),true);
+}
+
+void systemPage(Page &p) {
+    p.group(tr("About this computer"));
+    p.open("hostname",tr("Device name"),QSysInfo::machineHostName(),terminal("omarchy setup hostname"),{},true);
+    p.info("Omarchy",get(oma("version")),{},"brand");
+    p.info(tr("Kernel"),QSysInfo::kernelVersion(),{},"code");
+    p.info(tr("Processor"),readFile("/proc/cpuinfo").section("model name",1,1).section('\n',0,0).section(':',1).trimmed(),{},"cpu");
+    auto kb = readFile("/proc/meminfo").section('\n',0,0).simplified().section(' ',1,1).toLongLong();
+    p.info(tr("Memory"),QLocale().formattedDataSize(kb*1024),{},"memory");
+    p.open("resources",tr("System monitor"),"btop",terminal("btop"),{},true);
+    p.group(tr("Updates and support"));
+    p.open("update",tr("System updates"),tr("Packages, firmware and maintenance"),menu("update"));
+    p.open("manual",tr("Omarchy manual"),{},oma("launch manual"),{},true);
+}
+void accessibility(Page &p) {
+    p.group(tr("Reading and motion"));
+    QStringList sizes, labels;
+    for (int i = 9; i <= 20; ++i) {
+        sizes << QString::number(i);
+        labels << QString::number(i)+" px";
+    }
+    p.choice("size",tr("Text size"),tr("Shell, terminals and GTK apps"),QString::number(baseSize()),sizes,oma("display text size"),labels);
+    p.toggle("motion",tr("Reduce motion"),tr("Disable animations, blur and shadows"),
+             state(run({"omarchy-hyprland-animations-off"}).ok()),oma("toggle animations"),{},true);
+    p.group(tr("Typing and speech"));
+    inputControls(p,true);
+    p.open("dictation",tr("Dictation"),get(oma("default dictation")),menu("setup.default.dictation"));
+    p.open("keys",tr("Keyboard shortcuts"),tr("Search active keybindings"),oma("menu keybindings"),{},true);
+}
+
+void more(Page &p) {
+    p.group(tr("Omarchy menus"));
+    p.open("setup",tr("Setup"),tr("Configuration files, language and security"),menu("setup"));
+    p.open("appearance",tr("Appearance"),tr("Branding, backgrounds and layouts"),menu("appearance"));
+    p.open("trigger",tr("Tools"),tr("Capture, sharing and diagnostics"),menu("trigger"));
+    p.open("install",tr("Install apps"),{},menu("install"));
+    p.open("remove",tr("Remove apps"),{},menu("remove"));
+    p.open("update",tr("Updates"),{},menu("update"));
+    p.open("system",tr("System"),tr("Session and power options"),menu("system"));
+    p.open("learn",tr("Learn"),{},menu("learn"));
+}
+
+using Builder = void (*)(Page &);
+const QList<QPair<QString,Builder>> builders{
+    {"appearance",appearance},{"desktop",desktop},{"windows",windows},{"notifications",notifications},
+    {"network",network},{"devices",devices},{"displays",displays},{"sound",sound},{"input",input},{"power",power},
+    {"apps",apps},{"security",security},{"region",region},{"storage",storage},{"accessibility",accessibility},{"system",systemPage},{"more",more}
+};
+}
+
+QStringList pageIds() {
+    QStringList names;
+    for (auto entry : builders)
+        names << entry.first;
+    return names;
+}
+
+Page loadPage(QString name) {
+    Page p;
+    for (const auto &entry : builders)
+        if (entry.first == name)
+            entry.second(p);
+    return p;
+}

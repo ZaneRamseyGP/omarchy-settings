@@ -1,0 +1,1202 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+import "glyphs.js" as Glyphs
+
+ApplicationWindow {
+    id: win
+    width: 1120
+    height: 822
+    minimumWidth: 500
+    minimumHeight: 420
+    visible: true
+    title: qsTr("Omarchy Settings")
+    color: bg
+    Material.theme: hasPreviewColors ? (preview.light ? Material.Light : Material.Dark) : theme.light ? Material.Light : Material.Dark
+    Material.accent: accent
+    Material.background: bg
+    Material.foreground: fg
+
+    readonly property bool rtl: translator.rightToLeft
+    readonly property int fs: backend.textSize + 2
+    readonly property bool compact: width < 765 + (fs-14)*16
+    readonly property int rail: Math.min(width*0.72, Math.max(264, fs*18.4))
+    // A preview is entirely local to this window. Only Apply changes the desktop.
+    property string previewId: ""
+    readonly property var cards: look.cards || []
+    readonly property var preview: previewId && previewId !== look.id ? cards.find(c => c.id === previewId) : null
+    readonly property bool hasPreviewColors: !!preview?.colors?.background
+    readonly property var colors: hasPreviewColors ? preview.colors : theme.colors
+    readonly property color bg: colors.background || theme.background
+    readonly property color fg: colors.foreground || theme.foreground
+    readonly property color accent: colors.accent || fg
+    readonly property color accentInk: hasPreviewColors ? preview.onAccent : theme.accentForeground
+    readonly property color strong: colors.bright_foreground || fg
+    readonly property color surface: colors.dark_background || Qt.tint(bg,Qt.alpha(fg,0.07))
+    readonly property color soft: Qt.tint(bg, Qt.alpha(fg,0.78))
+    readonly property color panel: Qt.tint(bg, Qt.alpha(fg,0.037))
+    readonly property color edge: Qt.tint(bg, Qt.alpha(fg,0.15))
+    readonly property color hover: Qt.tint(bg, Qt.alpha(fg,0.10))
+    readonly property color selected: colors.selection || Qt.tint(bg, Qt.alpha(accent,0.14))
+    readonly property string mono: "monospace"
+    readonly property int curve: Math.min(theme.radius,10)
+    readonly property string query: search.text.trim().toLowerCase()
+    readonly property bool searching: query !== ""
+    readonly property var look: backend.page.appearance
+    readonly property bool appearance: backend.current === "appearance" && !!look.cards
+    readonly property bool typing: search.activeFocus
+    property Item sampleChoice: null
+    property bool expanded: false
+    property bool drawer: false
+    property bool smallSearch: false
+    property bool hasFocusBefore: false
+    font.family: mono
+    font.pixelSize: fs
+
+    readonly property var sections: [
+        [ "appearance",qsTr("Appearance"),qsTr("Themes, wallpaper, font, text size, app icons"),qsTr("Desktop") ],
+        [ "desktop",qsTr("Bar & dock"),qsTr("Position, visibility, clock format, background, plugins") ],
+        [ "windows",qsTr("Windows"),qsTr("Gaps, corners, opacity, workspace layout, animations, blur") ],
+        [ "notifications",qsTr("Notifications"),qsTr("Do not disturb, history, reminders") ],
+        [ "network",qsTr("Network"),qsTr("Wi-Fi, Ethernet, DNS, VPN, speed test"),qsTr("Hardware") ],
+        [ "devices",qsTr("Bluetooth & printers"),qsTr("Pair devices, print queues") ],
+        [ "displays",qsTr("Displays"),qsTr("Screen, brightness, resolution, scale, rotation, night light") ],
+        [ "sound",qsTr("Sound"),qsTr("Audio, volume, mute, microphone, mixer") ],
+        [ "input",qsTr("Keyboard & mouse"),qsTr("Touchpad, touchscreen, shortcuts, natural scrolling, sensitivity, tap to click, layout") ],
+        [ "power",qsTr("Power & battery"),qsTr("Power profile, stay awake, idle, screensaver, lock") ],
+        [ "apps",qsTr("Applications"),qsTr("Default browser, terminal, editor, install, remove, startup"),qsTr("System") ],
+        [ "security",qsTr("Privacy & security"),qsTr("Account, user, password, camera, fingerprint, SSH") ],
+        [ "region",qsTr("Time & language"),qsTr("Date, clock, region, time zone, formats") ],
+        [ "storage",qsTr("Storage"),qsTr("Disk usage, home folder, snapshots, backup") ],
+        [ "accessibility",qsTr("Accessibility"),qsTr("Reduce motion, text size, key repeat, dictation") ],
+        [ "system",qsTr("About & updates"),qsTr("System monitor, hostname, CPU, memory, kernel, firmware") ],
+        [ "more",qsTr("More settings"),qsTr("All Omarchy menus and advanced tools") ]
+    ]
+    readonly property int selectedIndex: Math.max(0,sections.findIndex(s => s[0] === backend.current))
+    function matches(value) {
+        let normalized = value.toLowerCase().replace(/[- &]/g,"")
+        return query.split(" ").every(part => normalized.includes(part.replace(/[- &]/g,"")))
+    }
+    readonly property var hits: {
+        if (!searching) return []
+        let items = []
+        for (const s of sections)
+            if (matches(s.join(" ")))
+                items.push({page:s[0],title:s[1],hint:s[2]})
+        let seen = {}
+        for (const entry of backend.menus) {
+            if (!matches(entry.title+" "+entry.keywords+" "+entry.path)) continue
+            let key = entry.path+entry.title
+            if (seen[key]) continue
+            seen[key] = true
+            items.push({route:entry.route,title:entry.title,hint:entry.path})
+        }
+        return items
+    }
+    function go(id) {
+        if (backend.busy) return
+        smallSearch = false
+        search.clear()
+        drawer = false
+        sampleChoice = null
+        expanded = false
+        previewId = ""
+        content.forceActiveFocus()
+        scroll.contentY = 0
+        backend.select(id)
+    }
+    function choose(hit) {
+        if (!hit) return
+        if (hit.page) go(hit.page)
+        else backend.openMenu(hit.route)
+    }
+    function findSettings() {
+        if (compact) { drawer = false; smallSearch = true }
+        search.forceActiveFocus()
+        search.selectAll()
+    }
+    readonly property bool modalOpen: picker.visible || help.visible || confirm.visible
+    readonly property bool canBrowse: appearance && !typing && !searching && cards.length > 1
+        && !backend.busy && !drawer && !modalOpen
+    function browse(step) {
+        const index = cards.findIndex(c => c.id === (previewId || look.id))
+        const next = cards[(index + step + cards.length) % cards.length]
+        previewId = next.id === look.id ? "" : next.id
+        scroll.contentY = 0
+        content.forceActiveFocus()
+    }
+    function change(row,value) {
+        if (backend.busy || backend.loading || (row.kind !== "open" && value === row.value)) return
+        if (row.confirmation) {
+            confirm.rowData = row
+            confirm.value = value
+            confirm.open()
+        } else backend.apply(row.id,value,false)
+    }
+    onQueryChanged: {
+        scroll.contentY = 0
+        results.currentIndex = 0
+        if (searching && compact) { smallSearch = true; drawer = false; search.forceActiveFocus() }
+    }
+    onCompactChanged: { drawer = false; smallSearch = searching }
+    onActiveChanged: {
+        if (active && hasFocusBefore && !backend.loading) backend.refresh()
+        if (active) hasFocusBefore = true
+    }
+    Connections {
+        target: backend
+        function onPageChanged() {
+            win.sampleChoice = null
+            if (!win.preview) win.previewId = ""
+        }
+        function onMessage(text,error) {
+            toast.caption = text
+            toast.open()
+            hideToast.restart()
+        }
+    }
+
+    Shortcut { sequence: "Ctrl+F"; enabled: !win.modalOpen; onActivated: win.findSettings() }
+    Shortcut { sequence: "/"; enabled: !win.typing && !win.modalOpen; onActivated: win.findSettings() }
+    Shortcut { sequence: "Ctrl+R"; enabled: !win.modalOpen; onActivated: backend.refresh() }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: win.close() }
+    Shortcut { sequence: "Ctrl+W"; onActivated: win.close() }
+    Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: win.close() }
+    Shortcut { sequence: "F1"; onActivated: help.open() }
+    Shortcut { sequence: "Ctrl+?"; onActivated: help.open() }
+    Shortcut { sequence: "?"; enabled: !win.typing; onActivated: help.open() }
+    Shortcut { sequence: "Ctrl+Down"; enabled: !win.modalOpen; onActivated: win.go(win.sections[(win.selectedIndex+1)%win.sections.length][0]) }
+    Shortcut { sequence: "Ctrl+Up"; enabled: !win.modalOpen; onActivated: win.go(win.sections[(win.selectedIndex+win.sections.length-1)%win.sections.length][0]) }
+    Shortcut { sequence: "Ctrl+Right"; enabled: win.canBrowse; onActivated: win.browse(win.rtl ? -1 : 1) }
+    Shortcut { sequence: "Ctrl+Left"; enabled: win.canBrowse; onActivated: win.browse(win.rtl ? 1 : -1) }
+    Shortcut { sequence: "Ctrl+T"; enabled: win.appearance && !win.searching && !win.modalOpen; onActivated: win.expanded = !win.expanded }
+    Shortcut {
+        sequence: "Escape"
+        enabled: !win.modalOpen
+        onActivated: {
+            if (win.drawer) win.drawer = false
+            else if (win.previewId && !win.typing) win.previewId = ""
+            else win.go(backend.current)
+        }
+    }
+
+    component Sprite: PixelIcon {
+        scaleFactor: 2
+        Layout.preferredWidth: 16 * scaleFactor
+        Layout.preferredHeight: 16 * scaleFactor
+        colors: win.colors
+        ink: win.strong
+        paper: win.surface
+        accent: win.accent
+    }
+    component Caption: Label {
+        font.family: win.mono
+        color: win.strong
+        font.pixelSize: win.fs
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        verticalAlignment: Text.AlignVCenter
+    }
+    component Heading: Caption {
+        font.pixelSize: win.fs+3
+        font.weight: Font.DemiBold
+    }
+    component SectionTitle: Item {
+        property alias text: label.text
+        implicitHeight: label.implicitHeight
+        Caption {
+            id: label
+            anchors.left: parent.left
+            width: Math.min(implicitWidth,parent.width)
+            font.pixelSize: Math.max(11,win.fs-2)
+            font.weight: Font.Bold
+            font.letterSpacing: 1.1
+            font.capitalization: Font.AllUppercase
+            color: win.accent
+            ToolTip.visible: truncated && pointer.hovered
+            ToolTip.text: text
+            HoverHandler { id: pointer }
+        }
+        Rectangle {
+            anchors.left: label.right
+            anchors.leftMargin: 13
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            height: 1
+            color: win.edge
+        }
+    }
+    component Hit: AbstractButton {
+        id: hit
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+        background: Rectangle {
+            color: hit.hovered || hit.visualFocus ? win.hover : "transparent"
+            radius: win.curve
+            border.color: hit.visualFocus ? win.accent : "transparent"
+        }
+        onActiveFocusChanged: if (activeFocus && visualFocus && scroll.contentItem && parent && !win.searching && !win.modalOpen && !objectName.startsWith("nav-")) {
+            let pos = mapToItem(scroll.contentItem,0,0)
+            if (pos.x >= 0 && pos.x < scroll.width && pos.y >= 0 && pos.y < scroll.contentHeight) {
+                if (pos.y+height > scroll.contentY+scroll.height) scroll.contentY = pos.y+height-scroll.height
+                if (pos.y < scroll.contentY) scroll.contentY = pos.y
+            }
+        }
+    }
+    component Tool: Hit {
+        id: tool
+        required property string symbol
+        required property string description
+        implicitWidth: 34
+        implicitHeight: 34
+        Accessible.name: description
+        ToolTip.visible: hovered
+        ToolTip.delay: 600
+        ToolTip.text: description
+        Glyph { anchors.centerIn: parent; name: tool.symbol; ink: tool.hovered ? win.accent : win.fg }
+    }
+    component Box: Rectangle {
+        color: win.panel
+        radius: win.curve
+        border.color: win.edge
+    }
+    component Key: Rectangle {
+        property alias label: keycap.text
+        implicitWidth: keycap.implicitWidth+12
+        implicitHeight: keycap.implicitHeight+6
+        color: win.panel
+        radius: Math.min(4,theme.radius)
+        border.color: win.edge
+        Caption {
+            id: keycap
+            anchors.centerIn: parent
+            color: win.soft
+            font.family: win.mono
+            font.pixelSize: Math.max(10,win.fs-3)
+        }
+    }
+
+    Item {
+        id: root
+        anchors.fill: parent
+        LayoutMirroring.enabled: win.rtl
+        LayoutMirroring.childrenInherit: true
+
+        Rectangle {
+            z: 2
+            anchors.fill: parent
+            visible: win.compact && win.drawer
+            color: "#66000000"
+            MouseArea { anchors.fill: parent; onClicked: win.drawer = false }
+        }
+        Rectangle {
+            id: sidebar
+            z: 3
+            anchors.left: parent.left
+            width: win.rail
+            height: parent.height
+            visible: !win.compact || win.drawer
+            color: win.surface
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.edge }
+            RowLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: 24
+                height: 75
+                spacing: 12
+                Image {
+                    visible: !!backend.logo
+                    Layout.preferredWidth: Math.max(65, Math.min(121, parent.width - parent.spacing - brandName.implicitWidth - 4))
+                    Layout.preferredHeight: 30
+                    sourceSize: Qt.size(303,72)
+                    fillMode: Image.PreserveAspectFit
+                    source: backend.logo ? "data:image/svg+xml,"+encodeURIComponent(backend.logo.replace("#000",win.accent)) : ""
+                }
+                Caption {
+                    id: brandName
+                    minimumPixelSize: win.fs-2
+                    fontSizeMode: Text.HorizontalFit
+                    text: backend.logo ? qsTr("Settings") : qsTr("Omarchy Settings")
+                    font.pixelSize: win.fs
+                    font.weight: Font.Bold
+                    Layout.fillWidth: true
+                }
+            }
+            Box {
+                id: findBox
+                parent: win.compact && win.smallSearch ? content : sidebar
+                z: 5
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: 15
+                y: win.compact && win.smallSearch ? 20 : 72
+                height: Math.max(39,win.fs+22)
+                border.color: search.activeFocus ? win.accent : win.edge
+                color: win.bg
+                Glyph { id: glass; anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; ink: win.soft; side: 16 }
+                TextInput {
+                    id: search
+                    objectName: "search"
+                    anchors.left: glass.right
+                    anchors.leftMargin: 10
+                    anchors.right: parent.right
+                    anchors.rightMargin: 35
+                    height: parent.height
+                    verticalAlignment: TextInput.AlignVCenter
+                    clip: true
+                    color: win.strong
+                    font.pixelSize: win.fs-1
+                    font.family: win.mono
+                    selectByMouse: true
+                    selectionColor: win.accent
+                    selectedTextColor: win.accentInk
+                    Accessible.name: qsTr("Search settings")
+                    onAccepted: win.choose(win.hits[results.currentIndex])
+                    Keys.onDownPressed: results.incrementCurrentIndex()
+                    Keys.onUpPressed: results.decrementCurrentIndex()
+                    Caption {
+                        anchors.fill: parent
+                        text: qsTr("Search settings")
+                        font.pixelSize: win.fs-1
+                        color: win.soft
+                        visible: !search.text && !search.activeFocus
+                    }
+                }
+                Key { visible: !search.text && !win.smallSearch; anchors.right: parent.right; anchors.rightMargin: 9; anchors.verticalCenter: parent.verticalCenter; label: "/" }
+                Tool { visible: !!search.text || win.smallSearch; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; symbol: "close"; description: qsTr("Clear search"); onClicked: win.go(backend.current) }
+            }
+            Flickable {
+                id: navScroll
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.topMargin: 82+findBox.height
+                width: parent.width
+                contentHeight: nav.height + 16
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                Column {
+                    id: nav
+                    width: parent.width-26
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    Repeater {
+                        model: win.sections
+                        delegate: Column {
+                            id: section
+                            required property var modelData
+                            property bool selected: backend.current===modelData[0] && !win.searching
+                            width: nav.width
+                            RowLayout {
+                                visible: !!section.modelData[3]
+                                height: 38
+                                width: parent.width
+                                spacing: 11
+                                Caption {
+                                    Layout.leftMargin: 12
+                                    Layout.topMargin: 6
+                                    color: win.soft
+                                    text: (section.modelData[3] || "").toUpperCase()
+                                    font.family: win.mono
+                                    font.pixelSize: Math.max(10,win.fs-3)
+                                    font.letterSpacing: 1.2
+                                }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.rightMargin: 12
+                                    Layout.topMargin: 6
+                                    implicitHeight: 1
+                                    color: win.edge
+                                }
+                            }
+                            Hit {
+                                id: navHit
+                                objectName: "nav-"+section.modelData[0]
+                                width: parent.width
+                                height: Math.max(33,win.fs+19)
+                                Accessible.name: section.modelData[1]
+                                onClicked: win.go(section.modelData[0])
+                                background: Rectangle {
+                                    radius: win.curve
+                                    color: section.selected ? win.accent : navHit.hovered || navHit.visualFocus ? win.hover : "transparent"
+                                    border.color: navHit.visualFocus ? win.strong : "transparent"
+                                }
+                                function reveal() {
+                                    if (section.selected || visualFocus) {
+                                        let y0 = section.y + y
+                                        if (y0+height>navScroll.contentY+navScroll.height) navScroll.contentY = y0+height-navScroll.height
+                                        if (y0<navScroll.contentY) navScroll.contentY = y0
+                                    }
+                                }
+                                onVisualFocusChanged: reveal()
+                                Connections { target: section; function onSelectedChanged() { navHit.reveal() } }
+                                Component.onCompleted: Qt.callLater(reveal)
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 13
+                                    anchors.rightMargin: 6
+                                    spacing: 13
+                                    Glyph { name: section.modelData[0]; ink: section.selected ? win.accentInk : win.fg; side: 17 }
+                                    Caption {
+                                        Layout.fillWidth: true
+                                        text: section.modelData[1]
+                                        font.pixelSize: win.fs-1
+                                        font.weight: section.selected ? Font.Bold : Font.Normal
+                                        color: section.selected ? win.accentInk : win.fg
+                                        ToolTip.visible: truncated && navHit.hovered
+                                        ToolTip.text: text
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: content
+            anchors.fill: parent
+            anchors.leftMargin: win.compact ? 0 : win.rail
+            readonly property real pad: Math.max(win.compact ? 20 : 40,(width-950)/2)
+            RowLayout {
+                id: topLine
+                visible: !win.compact || !win.smallSearch
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: content.pad
+                height: win.compact ? 78 : 100
+                spacing: 8
+                Tool { visible: win.compact; symbol: "menu"; description: qsTr("Settings"); onClicked: win.drawer=true }
+                Sprite {
+                    objectName: "pageIcon"
+                    name: win.searching ? "search" : backend.current
+                    scaleFactor: topLine.width < 550 ? 2 : 3
+                    Layout.rightMargin: 9
+                }
+                Caption {
+                    Layout.fillWidth: true
+                    font.pixelSize: win.fs+(win.compact ? 9 : 13)
+                    font.weight: Font.Bold
+                    font.letterSpacing: -0.5
+                    minimumPixelSize: win.fs
+                    fontSizeMode: Text.HorizontalFit
+                    text: win.searching ? qsTr("Search results") : win.sections[win.selectedIndex][1]
+                }
+                Caption { visible: backend.busy; text: qsTr("Working…"); color: win.accent }
+                Tool { visible: win.compact; symbol: "search"; description: qsTr("Search settings"); onClicked: win.findSettings() }
+                Tool { symbol: "reload"; description: qsTr("Refresh"); onClicked: backend.refresh() }
+                Tool { symbol: "help"; description: qsTr("Keyboard shortcuts"); onClicked: help.open() }
+            }
+            Flickable {
+                id: scroll
+                anchors.top: topLine.bottom
+                anchors.bottom: parent.bottom
+                width: parent.width
+                contentHeight: body.height+36
+                clip: true
+                visible: !win.searching
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                Column {
+                    id: body
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width-2*content.pad
+                    spacing: 24
+                    enabled: !backend.busy
+                    Caption { visible: backend.loading && !backend.page.groups.length; text: qsTr("Loading…"); color: win.soft }
+                    Loader {
+                        active: win.appearance
+                        visible: active
+                        width: parent.width
+                        sourceComponent: gallery
+                    }
+                    Repeater {
+                        model: backend.page.groups
+                        delegate: Column {
+                            id: group
+                            required property var modelData
+                            width: body.width
+                            spacing: 12
+                            SectionTitle { width: parent.width; text: group.modelData.title }
+                            Box {
+                                width: parent.width
+                                height: entries.height+2
+                                Column {
+                                    id: entries
+                                    x: 1
+                                    y: 1
+                                    width: parent.width-2
+                                    Repeater {
+                                        model: group.modelData.rows
+                                        delegate: Loader {
+                                            id: field
+                                            required property int index
+                                            required property var modelData
+                                            readonly property bool diagram: modelData.kind === "choice" &&
+                                                ["layout","position","dockPosition"].includes(modelData.id)
+                                            width: entries.width
+                                            sourceComponent: diagram ? diagramRow : standardRow
+                                            Component {
+                                                id: diagramRow
+                                                DiagramRow { dataRow: field.modelData; index: field.index }
+                                            }
+                                            Component {
+                                                id: standardRow
+                                                Setting { modelData: field.modelData; index: field.index }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ListView {
+                id: results
+                visible: win.searching
+                anchors.top: topLine.bottom
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: content.pad
+                anchors.topMargin: 0
+                spacing: 1
+                clip: true
+                model: win.hits
+                ScrollBar.vertical: ScrollBar {}
+                Caption { visible: !results.count; text: qsTr("No matching settings"); color: win.soft }
+                delegate: Hit {
+                    id: result
+                    required property var modelData
+                    required property int index
+                    width: results.width
+                    height: 44+win.fs*2
+                    onClicked: win.choose(modelData)
+                    onVisualFocusChanged: if (visualFocus) results.currentIndex = index
+                    background: Rectangle { color: result.ListView.isCurrentItem || result.visualFocus ? win.selected : result.hovered ? win.hover : win.panel; radius: win.curve }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 15
+                        spacing: 15
+                        Sprite { name: result.modelData.page || "more" }
+                        Column {
+                            Layout.fillWidth: true
+                            spacing: 3
+                            Caption { width: parent.width; text: result.modelData.title; font.bold: true }
+                            Caption { width: parent.width; text: result.modelData.hint; color: win.soft; font.pixelSize: win.fs-1 }
+                        }
+                        Glyph { name: result.modelData.page ? "next" : "open"; ink: win.soft }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: gallery
+        Column {
+            spacing: 26
+            ThemeBanner {
+                id: banner
+                width: parent.width
+                color: win.surface
+                ink: win.strong
+                accent: win.accent
+                accentInk: win.accentInk
+                textSize: win.fs
+                mono: win.mono
+                previewing: !!win.preview
+                title: win.preview?.name || win.look.name || qsTr("Custom")
+                wallpaper: win.preview ? win.preview.image : win.look.image || ""
+                swatches: win.preview ? win.preview.palette : [theme.colors.red, theme.colors.orange, theme.colors.yellow,
+                                                               theme.colors.green, theme.colors.blue, theme.colors.magenta]
+                enabled: !backend.loading
+                onChangeWallpaper: backend.apply("wallpaper","",false)
+                onApplyPreview: if (win.preview) backend.apply("theme",win.preview.id,false)
+                onCancelPreview: win.previewId = ""
+            }
+            Column {
+                width: parent.width
+                spacing: 12
+                RowLayout {
+                    width: parent.width
+                    SectionTitle { text: qsTr("Themes"); Layout.fillWidth: true }
+                    Hit {
+                        id: viewAll
+                        objectName: "allThemes"
+                        implicitWidth: viewLabel.implicitWidth+22
+                        implicitHeight: win.fs+12
+                        visible: win.cards.length > tiles.columns
+                        onClicked: win.expanded = !win.expanded
+                        Accessible.name: viewLabel.text
+                        Caption {
+                            id: viewLabel
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            text: win.expanded ? qsTr("Show less") : qsTr("View all (%1)").arg(win.cards.length)
+                            font.pixelSize: win.fs-1
+                            font.weight: Font.DemiBold
+                            color: win.accent
+                        }
+                        Glyph {
+                            name: "next"
+                            side: 14
+                            ink: win.accent
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            rotation: win.expanded ? -90 : win.rtl ? 180 : 0
+                        }
+                    }
+                }
+                Caption { visible: !win.cards.length; text: qsTr("No themes found") }
+                Grid {
+                    id: tiles
+                    width: parent.width
+                    columns: Math.max(2,Math.min(5,Math.floor((width+spacing)/(win.fs*9+spacing))))
+                    spacing: 14
+                    // Retain the first row while browsing, using the last slot for an off-screen preview.
+                    readonly property var firstRow: win.cards.slice(0, columns)
+                    readonly property bool showExtra: !!win.preview && !firstRow.some(c => c.id === win.preview.id)
+                    Repeater {
+                        model: win.expanded ? win.cards : tiles.firstRow
+                        delegate: Hit {
+                            id: card
+                            required property var modelData
+                            required property int index
+                            readonly property var entry: !win.expanded && index === tiles.columns-1 && tiles.showExtra
+                                ? win.preview || modelData : modelData
+                            readonly property bool chosen: entry.id === (win.preview?.id || win.look.id)
+                            objectName: "theme-"+entry.id
+                            width: (tiles.width-tiles.spacing*(tiles.columns-1))/tiles.columns
+                            height: Math.round(width*0.59)+win.fs+18
+                            Accessible.name: entry.name
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.checked: chosen
+                            ToolTip.visible: hovered && themeName.truncated
+                            ToolTip.text: entry.name
+                            onClicked: {
+                                win.previewId = entry.id === win.look.id ? "" : entry.id
+                                scroll.contentY = 0
+                                if (win.previewId) banner.focusApply()
+                            }
+                            background: Item {}
+                            Rectangle {
+                                width: parent.width
+                                height: Math.round(width*0.59)
+                                color: "transparent"
+                                border.width: card.chosen || card.visualFocus ? 2 : 1
+                                border.color: card.chosen || card.visualFocus ? win.accent : card.hovered ? win.fg : "transparent"
+                                radius: win.curve
+                                DesktopTile {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    scheme: card.entry
+                                }
+                            }
+                            RowLayout {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: 4
+                                anchors.rightMargin: 4
+                                height: win.fs+12
+                                Caption {
+                                    id: themeName
+                                    Layout.fillWidth: true
+                                    text: card.entry.name
+                                    color: card.chosen ? win.accent : win.strong
+                                    font.weight: card.chosen ? Font.DemiBold : Font.Medium
+                                    font.pixelSize: win.fs-1
+                                }
+                                Glyph { visible: card.chosen; name: "check"; side: 16; ink: win.accent }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    component DiagramRow: Item {
+        id: diagramRow
+        required property int index
+        required property var dataRow
+        readonly property bool workspace: dataRow.id === "layout"
+        readonly property bool stack: workspace || width < 645 || win.fs > 17
+        readonly property var windowStyle: {
+            let style = {}
+            if (workspace)
+                for (const group of backend.page.groups)
+                    for (const row of group.rows) style[row.id] = row.value
+            if (win.sampleChoice) style[win.sampleChoice.key] = win.sampleChoice.modelData
+            return style
+        }
+        implicitHeight: stack ? heading.height + options.height + 44 : options.height + 28
+        objectName: "row-"+dataRow.id
+        Rectangle {
+            visible: diagramRow.index > 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width-36
+            height: 1
+            color: win.edge
+        }
+        Glyph {
+            visible: !diagramRow.workspace
+            name: "position"
+            side: 18
+            ink: win.accent
+            anchors.left: parent.left
+            anchors.leftMargin: 19
+            y: heading.y + (heading.height - height)/2
+        }
+        Column {
+            id: heading
+            anchors.left: parent.left
+            anchors.leftMargin: diagramRow.workspace ? 19 : 51
+            width: parent.width - anchors.leftMargin - (diagramRow.stack ? 19 : options.width + 37)
+            y: diagramRow.stack ? 16 : (parent.height-height)/2
+            spacing: 3
+            Caption {
+                width: parent.width
+                font.weight: Font.Medium
+                text: diagramRow.dataRow.title
+            }
+            Caption {
+                width: parent.width
+                visible: text.length > 0
+                text: diagramRow.dataRow.hint
+                font.pixelSize: win.fs-2
+                color: win.soft
+            }
+        }
+        Row {
+            id: options
+            anchors.right: parent.right
+            anchors.rightMargin: 18
+            y: diagramRow.stack ? heading.height+28 : 14
+            spacing: diagramRow.workspace ? 14 : 6
+            Repeater {
+                id: buttons
+                model: diagramRow.dataRow.choices
+                delegate: Hit {
+                    id: option
+                    required property int index
+                    required property string modelData
+                    readonly property bool chosen: diagramRow.dataRow.value === modelData
+                    objectName: diagramRow.dataRow.id+"-"+modelData
+                    width: diagramRow.stack ? (diagramRow.width-37-options.spacing*(buttons.count-1))/buttons.count : Math.max(105,win.fs*8)
+                    height: diagramRow.workspace ? Math.min(120,width*0.55)+win.fs+27 : win.fs+29
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: diagramRow.dataRow.labels[index]
+                    Accessible.checked: chosen
+                    onClicked: win.change(diagramRow.dataRow,modelData)
+                    background: Rectangle {
+                        radius: Math.min(5,win.curve)
+                        color: option.chosen ? win.selected : option.hovered ? win.hover : win.bg
+                        border.color: option.chosen || option.visualFocus ? win.accent : win.edge
+                        border.width: option.visualFocus ? 2 : 1
+                    }
+                    LayoutDiagram {
+                        id: sketch
+                        objectName: "diagram-"+option.modelData
+                        mode: option.modelData
+                        dock: diagramRow.dataRow.id === "dockPosition"
+                        paper: win.surface
+                        wallpaper: win.look.image || ""
+                        style: diagramRow.windowStyle
+                        accent: win.accent
+                        ink: option.chosen ? win.accent : win.fg
+                        width: diagramRow.workspace ? Math.min(215,option.width-20) : 29
+                        height: diagramRow.workspace ? width*0.51 : 19
+                        x: diagramRow.workspace ? (option.width-width)/2 : win.rtl ? option.width-width-10 : 10
+                        y: diagramRow.workspace ? 10 : (option.height-height)/2
+                    }
+                    Caption {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: diagramRow.workspace ? 5 : 42
+                        anchors.rightMargin: 5
+                        y: diagramRow.workspace ? option.height-height-10 : (option.height-height)/2
+                        text: option.Accessible.name
+                        minimumPixelSize: Math.max(10,win.fs-4)
+                        fontSizeMode: Text.HorizontalFit
+                        horizontalAlignment: Text.AlignHCenter
+                        color: option.chosen ? win.accent : win.strong
+                        font.pixelSize: win.fs-1
+                        font.weight: option.chosen ? Font.DemiBold : Font.Medium
+                    }
+                }
+            }
+        }
+    }
+
+    component Setting: Hit {
+        id: line
+        required property int index
+        required property var modelData
+        readonly property var dataRow: modelData
+        readonly property string kind: dataRow.kind
+        readonly property int choiceIndex: dataRow.choices.indexOf(dataRow.value)
+        readonly property bool inlineOptions: kind === "choice" && ["corners","opacity"].includes(dataRow.id)
+            && width >= win.fs*47 && dataRow.labels.every(label => label.length <= 13)
+        readonly property bool interactive: !inlineOptions && kind !== "info" && kind !== "meter" && kind !== "slider"
+        objectName: "row-"+dataRow.id
+        implicitHeight: Math.max(win.fs+44,rowText.implicitHeight+24,shownValue.visible ? shownValue.implicitHeight+24 : 0)
+        focusPolicy: interactive || activeFocus ? Qt.StrongFocus : Qt.NoFocus
+        hoverEnabled: interactive
+        Accessible.name: dataRow.title
+        Accessible.description: [dataRow.hint, shownValue.visible ? shownValue.text : ""].filter(Boolean).join(" ")
+        Accessible.role: kind === "toggle" ? Accessible.CheckBox : interactive ? Accessible.Button : Accessible.StaticText
+        Accessible.checked: kind === "toggle" && dataRow.value === "on"
+        onClicked: {
+            if (kind === "choice") {
+                picker.rowData = dataRow
+                picker.open()
+            } else if (kind === "toggle") win.change(dataRow,dataRow.value==="on" ? "off" : "on")
+            else if (kind === "open") win.change(dataRow,"")
+        }
+        Rectangle { visible: line.index>0; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width-36; height: 1; color: win.edge }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 19
+            anchors.rightMargin: 18
+            spacing: 14
+            Glyph {
+                name: Glyphs.symbolFor(line.dataRow)
+                ink: line.kind === "info" && !line.dataRow.value ? win.soft : win.accent
+                side: 18
+            }
+            Column {
+                id: rowText
+                spacing: 3
+                Layout.fillWidth: true
+                Caption { width: parent.width; text: line.dataRow.title; wrapMode: Text.Wrap; elide: Text.ElideNone; font.weight: Font.Medium }
+                Caption {
+                    visible: text.length>0
+                    width: parent.width
+                    text: line.dataRow.hint
+                    horizontalAlignment: Text.AlignLeft
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    color: win.soft
+                    font.pixelSize: win.fs-2
+                }
+            }
+            Row {
+                visible: line.inlineOptions
+                spacing: 3
+                Repeater {
+                    model: line.inlineOptions ? line.dataRow.choices : []
+                    delegate: Hit {
+                        id: sample
+                        required property int index
+                        required property string modelData
+                        readonly property string key: line.dataRow.id
+                        readonly property bool current: line.choiceIndex === index
+                        readonly property bool previewing: hovered || visualFocus
+                        objectName: line.dataRow.id + "-" + modelData
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: line.dataRow.labels[index]
+                        Accessible.checked: current
+                        implicitWidth: optionText.implicitWidth+24
+                        implicitHeight: win.fs+19
+                        onPreviewingChanged: {
+                            if (previewing) win.sampleChoice = sample
+                            else if (win.sampleChoice === sample) win.sampleChoice = null
+                        }
+                        onClicked: win.change(line.dataRow,modelData)
+                        background: Rectangle {
+                            radius: Math.min(4,win.curve)
+                            color: sample.current ? win.accent : sample.previewing ? win.hover : win.bg
+                            border.color: sample.visualFocus ? win.strong : sample.previewing ? win.accent : "transparent"
+                        }
+                        Caption {
+                            id: optionText
+                            anchors.centerIn: parent
+                            text: sample.Accessible.name
+                            color: sample.current ? win.accentInk : win.fg
+                            font.pixelSize: win.fs-1
+                            font.bold: sample.current
+                        }
+                    }
+                }
+            }
+            Caption {
+                id: shownValue
+                leftPadding: line.kind === "choice" ? (win.rtl ? 32 : 12) : 0
+                rightPadding: line.kind === "choice" ? (win.rtl ? 12 : 32) : 0
+                topPadding: 7
+                bottomPadding: 7
+                background: Rectangle {
+                    visible: line.kind === "choice"
+                    radius: Math.min(4,win.curve)
+                    color: win.bg
+                    border.color: line.hovered || line.visualFocus ? win.accent : Qt.alpha(win.fg,0.28)
+                    Glyph { name: "down"; side: 14; ink: win.accent; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter }
+                }
+                visible: (line.kind === "choice" && !line.inlineOptions) || line.kind === "info"
+                Layout.maximumWidth: line.width*0.47
+                color: line.kind === "choice" ? win.strong : win.soft
+                text: line.choiceIndex>=0 && line.dataRow.labels.length ? line.dataRow.labels[line.choiceIndex] : line.dataRow.value || qsTr("Unavailable")
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                horizontalAlignment: Text.AlignRight
+                font.pixelSize: win.fs-1
+            }
+            Glyph {
+                visible: line.kind === "open"
+                side: 18
+                name: "open"
+                ink: line.hovered ? win.strong : win.accent
+            }
+            Rectangle {
+                visible: line.kind==="toggle"
+                property bool on: line.dataRow.value==="on"
+                implicitWidth: 42
+                implicitHeight: 22
+                radius: win.curve > 0 ? 11 : 0
+                color: on ? win.accent : win.edge
+                Rectangle {
+                    x: parent.on !== win.rtl ? 23 : 3
+                    y: 3
+                    width: 16
+                    height: 16
+                    radius: win.curve > 0 ? 8 : 0
+                    color: parent.on ? win.accentInk : win.fg
+                }
+            }
+            Slider {
+                id: adjustment
+                visible: line.kind==="slider"
+                Layout.preferredWidth: Math.min(235,line.width*0.33)
+                from: Number(line.dataRow.choices[0] || 0)
+                to: 100
+                stepSize: 1
+                value: Number(line.dataRow.value) || 0
+                Accessible.name: line.dataRow.title
+                onPressedChanged: if (!pressed && visible) {
+                    win.change(line.dataRow,String(Math.round(value)))
+                    value = Qt.binding(() => Number(line.dataRow.value) || 0)
+                }
+                wheelEnabled: false
+                background: Rectangle {
+                    x: adjustment.leftPadding
+                    y: adjustment.topPadding + (adjustment.availableHeight-height)/2
+                    width: adjustment.availableWidth
+                    height: 9
+                    color: win.edge
+                    radius: Math.min(3,win.curve)
+                    Rectangle {
+                        anchors.left: parent.left
+                        width: adjustment.position*parent.width
+                        height: parent.height
+                        radius: parent.radius
+                        color: win.accent
+                    }
+                }
+                handle: Rectangle {
+                    width: win.curve ? 18 : 11
+                    height: 20
+                    radius: Math.min(win.curve,7)
+                    x: adjustment.leftPadding+adjustment.visualPosition*(adjustment.availableWidth-width)
+                    y: adjustment.topPadding+(adjustment.availableHeight-height)/2
+                    color: win.accent
+                    border.width: 2
+                    border.color: adjustment.visualFocus ? win.strong : win.bg
+                }
+            }
+            Rectangle {
+                visible: line.kind==="meter"
+                Layout.preferredWidth: line.width*0.31
+                implicitHeight: 14
+                color: win.edge
+                Rectangle {
+                    anchors.left: parent.left
+                    readonly property int used: Number(line.dataRow.value) || 0
+                    width: parent.width * used/100
+                    height: parent.height
+                    color: used >= 95 ? win.colors.red : used >= 85 ? win.colors.yellow : win.accent
+                }
+                Repeater {
+                    model: line.kind === "meter" ? 24 : 0
+                    delegate: Rectangle {
+                        required property int index
+                        width: 2
+                        height: parent.height
+                        x: (index+1)*parent.width/25-1
+                        color: win.panel
+                    }
+                }
+            }
+            Caption {
+                visible: line.kind === "slider" || line.kind === "meter"
+                text: (line.kind === "slider" ? Math.round(adjustment.value) : line.dataRow.value)+"%"
+                color: win.fg
+                font.family: win.mono
+                font.pixelSize: win.fs-1
+            }
+        }
+    }
+
+    component Sheet: Popup {
+        anchors.centerIn: Overlay.overlay
+        padding: 22
+        width: Math.min(win.width-52,450)
+        modal: true
+        focus: true
+        Material.roundedScale: theme.radius
+        Overlay.modal: Rectangle { color: "#88000000" }
+        background: Rectangle { color: win.bg; border.color: win.accent; border.width: 2; radius: win.curve }
+    }
+    Popup {
+        id: toast
+        property string caption
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(win.width-64,490)
+        padding: 18
+        background: Rectangle { color: win.bg; border.color: theme.colors.red || win.accent; radius: win.curve }
+        contentItem: Caption { text: toast.caption; wrapMode: Text.Wrap; elide: Text.ElideNone }
+        Timer { id: hideToast; interval: 5200; onTriggered: toast.close() }
+    }
+    Sheet {
+        id: picker
+        objectName: "picker"
+        property var rowData: ({title:"",labels:[],choices:[],value:""})
+        onOpened: {
+            choices.currentIndex = Math.max(0,rowData.choices.indexOf(rowData.value))
+            choices.positionViewAtIndex(choices.currentIndex,ListView.Contain)
+            choices.forceActiveFocus()
+        }
+        contentItem: Column {
+            spacing: 15
+            LayoutMirroring.enabled: win.rtl
+            LayoutMirroring.childrenInherit: true
+            RowLayout {
+                width: parent.width
+                spacing: 12
+                Glyph { name: Glyphs.symbolFor(picker.rowData); ink: win.accent; side: 20 }
+                Heading { Layout.fillWidth: true; text: picker.rowData.title; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                Tool { symbol: "close"; description: qsTr("Close"); onClicked: picker.close() }
+            }
+            ListView {
+                id: choices
+                width: parent.width
+                height: Math.min(win.height*0.58,count*(win.fs+28))
+                model: picker.rowData.labels
+                clip: true
+                ScrollBar.vertical: ScrollBar {}
+                function pick(i) { if (i >= 0) { picker.close(); win.change(picker.rowData,picker.rowData.choices[i]) } }
+                Keys.onReturnPressed: pick(currentIndex)
+                Keys.onSpacePressed: pick(currentIndex)
+                delegate: Hit {
+                    id: option
+                    required property int index
+                    required property string modelData
+                    width: choices.width
+                    height: win.fs+28
+                    onClicked: {
+                        picker.close()
+                        win.change(picker.rowData,picker.rowData.choices[index])
+                    }
+                    background: Rectangle { radius: win.curve; color: option.hovered || option.ListView.isCurrentItem ? win.selected : "transparent" }
+                    Caption {
+                        anchors.fill: parent
+                        leftPadding: win.rtl ? 40 : 10
+                        rightPadding: win.rtl ? 10 : 40
+                        text: option.modelData
+                        horizontalAlignment: Text.AlignLeft
+                        font.family: picker.rowData.id === "font" ? option.modelData : win.mono
+                        font.pixelSize: picker.rowData.id === "size" ? Number(picker.rowData.choices[option.index]) : win.fs
+                        ToolTip.visible: truncated && option.hovered
+                        ToolTip.text: text
+                    }
+                    Glyph { visible: picker.rowData.choices[option.index] === picker.rowData.value; anchors.right: parent.right; anchors.rightMargin: 13; anchors.verticalCenter: parent.verticalCenter; name: "check"; ink: win.accent }
+                }
+            }
+        }
+    }
+    Sheet {
+        id: confirm
+        objectName: "confirm"
+        property var rowData: ({})
+        property string value
+        onOpened: cancel.forceActiveFocus()
+        contentItem: ColumnLayout {
+            LayoutMirroring.enabled: win.rtl
+            LayoutMirroring.childrenInherit: true
+            spacing: 16
+            RowLayout {
+                spacing: 12
+                Sprite { name: backend.current }
+                Heading { text: confirm.rowData.title || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            }
+            Caption { text: confirm.rowData.confirmation || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Hit {
+                    id: cancel
+                    implicitWidth: 108
+                    implicitHeight: 40
+                    Accessible.name: qsTr("Cancel")
+                    onClicked: confirm.close()
+                    Caption { anchors.centerIn: parent; text: qsTr("Cancel") }
+                }
+                Hit {
+                    implicitWidth: 108
+                    id: acceptButton
+                    Accessible.name: qsTr("Apply")
+                    implicitHeight: 40
+                    onClicked: {
+                        confirm.close()
+                        backend.apply(confirm.rowData.id,confirm.value,true)
+                    }
+                    background: Rectangle { color: win.accent; radius: win.curve; border.color: acceptButton.visualFocus ? win.strong : "transparent" }
+                    Caption { anchors.centerIn: parent; text: qsTr("Apply"); color: win.accentInk; font.bold: true }
+                }
+            }
+        }
+    }
+    Sheet {
+        id: help
+        objectName: "help"
+        contentItem: Column {
+            LayoutMirroring.enabled: win.rtl
+            LayoutMirroring.childrenInherit: true
+            spacing: 10
+            RowLayout {
+                width: parent.width
+                spacing: 12
+                Sprite { name: "input" }
+                Heading { text: qsTr("Keyboard shortcuts"); Layout.fillWidth: true }
+                Tool { symbol: "close"; description: qsTr("Close"); onClicked: help.close() }
+            }
+            Flickable {
+                width: parent.width
+                height: Math.min(contentHeight, win.height - 130)
+                contentHeight: bindings.height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                ScrollBar.vertical: ScrollBar {}
+                Column {
+                    id: bindings
+                    width: parent.width - 10
+                    spacing: win.height < 475 ? 7 : 10
+                    Repeater {
+                        model: [[qsTr("Search settings"),"/   Ctrl+F"],[qsTr("Switch section"),"Ctrl+↑ / ↓"],[qsTr("All themes"),"Ctrl+T"],[qsTr("Preview themes"),"Ctrl+← / →"],
+                                [qsTr("Refresh"),"Ctrl+R"],[qsTr("Move focus"),"Tab"],[qsTr("Select"),"Space / Enter"],
+                                [qsTr("Back"),"Esc"],[qsTr("Keyboard shortcuts"),"?   F1   Ctrl+?"],[qsTr("Quit"),"Q   Ctrl+Q   Ctrl+W"]]
+                        delegate: RowLayout {
+                            required property var modelData
+                            width: parent.width
+                            Caption { Layout.fillWidth: true; text: parent.modelData[0] }
+                            Key { label: parent.modelData[1] }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

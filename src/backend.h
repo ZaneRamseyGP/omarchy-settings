@@ -1,0 +1,52 @@
+#pragma once
+
+#include "settings.h"
+#include <QFileSystemWatcher>
+#include <QTimer>
+
+class Backend : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantMap page READ page NOTIFY pageChanged)
+    Q_PROPERTY(QVariantList menus READ menus NOTIFY menusChanged)
+    Q_PROPERTY(QString current READ current NOTIFY currentChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+    Q_PROPERTY(int textSize READ textSize NOTIFY pageChanged)
+    Q_PROPERTY(QString logo READ logo CONSTANT)
+
+public:
+    using Loader = std::function<Page(QString)>;
+    explicit Backend(Loader loader = loadPage);
+    QVariantMap page() const { return m_page.data(); }
+    QVariantList menus() const { return m_menus; }
+    QString current() const { return m_current; }
+    QString logo() const;
+    bool busy() const { return m_busy; }
+    bool loading() const { return m_loading; }
+    int textSize() const { return m_size; }
+    Q_INVOKABLE void select(QString id);
+    Q_INVOKABLE void refresh();
+    Q_INVOKABLE void apply(QString id, QString value, bool confirmed);
+    Q_INVOKABLE void openMenu(QString route);
+    void translateMenus(QString language);
+
+signals:
+    void pageChanged();
+    void currentChanged();
+    void busyChanged();
+    void loadingChanged();
+    void menusChanged();
+    void message(QString text, bool error);
+
+private:
+    void watch();
+    void submit(std::function<Result()> action);
+    Loader m_loader;
+    Page m_page;
+    QVariantList m_menus;
+    QString m_current;
+    int m_size = 12, m_generation = 0;
+    bool m_busy = false, m_loading = false;
+    QFileSystemWatcher m_files;
+    QTimer m_refresh;
+};
