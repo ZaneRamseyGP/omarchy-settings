@@ -25,6 +25,7 @@ public:
     Q_INVOKABLE void activate(QString key, bool installed, QString operation);
 
 signals:
+    void tool(QStringList args);
     void changed();
     void themeAdded(QString name);
     void message(QString text, bool error);

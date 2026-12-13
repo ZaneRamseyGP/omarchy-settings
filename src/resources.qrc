@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file>GlassEditor.qml</file>
+        <file>GlassColor.qml</file>
+        <file>LookCard.qml</file>
         <file>GlassBackdrop.qml</file>
         <file>GlassLink.qml</file>
         <file>InsetField.qml</file>

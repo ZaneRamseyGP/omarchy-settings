@@ -10,6 +10,9 @@ class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap page READ page NOTIFY pageChanged)
     Q_PROPERTY(QVariantList menus READ menus NOTIFY menusChanged)
+    Q_PROPERTY(QVariantMap controls READ controls NOTIFY controlsChanged)
+    Q_PROPERTY(QVariantMap pending READ pending NOTIFY pendingChanged)
+    Q_PROPERTY(bool indexing READ indexing NOTIFY indexingChanged)
     Q_PROPERTY(QString current READ current NOTIFY currentChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
@@ -27,6 +30,10 @@ public:
     explicit Backend(Loader loader = loadPage);
     QVariantMap page() const { return m_page.data(); }
     QVariantList menus() const { return m_menus; }
+    QVariantMap pending() const { return m_pending; }
+    QVariantMap controls() const { return m_controls; }
+    bool indexing() const { return m_indexing; }
+    Q_INVOKABLE void indexSettings(bool active, bool reset = false);
     QString current() const { return m_current; }
     QString motionProfile() const { return m_profile; }
     QVariantMap glass() const { return m_glass; }
@@ -42,10 +49,16 @@ public:
     Q_INVOKABLE void select(QString id);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void apply(QString id, QString value, bool confirmed);
+    Q_INVOKABLE QObject *attachTool(QObject *parent);
+    Q_INVOKABLE void inspect(QString id);
+    Q_INVOKABLE void saveDetails(QString id, QString original, QString text, int minutes);
     Q_INVOKABLE void openMenu(QString route);
     void translateMenus(QString language);
 
 signals:
+    void tool(QStringList args);
+    void inspected(QString id, QVariantMap data);
+    void detailsSaved(QString error);
     void glassChanged();
     void glassSaved(QString error);
     void pageChanged();
@@ -53,10 +66,14 @@ signals:
     void busyChanged();
     void loadingChanged();
     void menusChanged();
+    void controlsChanged();
+    void pendingChanged();
+    void indexingChanged();
     void message(QString text, bool error);
 
 private:
     void watch();
+    void scanNext();
     void submit(std::function<Result()> action);
     Loader m_loader;
     Store m_store;
@@ -64,6 +81,11 @@ private:
     QVariantMap m_glass = Glass::defaults();
     bool m_linked = false;
     QVariantList m_menus;
+    // Cached pages are for display only. A fresh snapshot authorizes writes.
+    QHash<QString,Page> m_cache;
+    QVariantMap m_controls, m_pending;
+    bool m_indexing = false, m_searching = false;
+    int m_indexGeneration = 0;
     QString m_current, m_wallpaper, m_motionPath, m_profile;
     int m_size = 12, m_generation = 0;
     bool m_busy = false, m_loading = false;

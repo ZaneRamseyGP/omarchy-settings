@@ -1,4 +1,5 @@
 #include "input.h"
+#include "inline.h"
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -19,6 +20,7 @@
 
 #include "backend.h"
 #include "theme.h"
+#include "motion.h"
 #include "translator.h"
 
 namespace {
@@ -228,6 +230,19 @@ private slots:
         QVERIFY(!writeInput(path,"repeat_rate","60",ctl).ok());
         QCOMPARE(readFile(path),updated);
         QCOMPARE(readFile(path+".omaset.bak"),updated);
+    }
+
+    void inlineEditorChecksSyntaxAndConcurrentChanges() {
+        QTemporaryDir tmp;
+        const auto file=tmp.filePath("input.lua");
+        QVERIFY(Inline::configPath("input","../unsafe").isEmpty());
+        QVERIFY(write(file,"a=1"));
+        QCOMPARE(Inline::readConfig(file)["text"].toString(),"a=1");
+        QVERIFY(!Inline::saveConfig(file,"a=1","a=").ok());
+        QVERIFY(!Inline::saveConfig(file,"a=2","a=3").ok());
+        QCOMPARE(readFile(file),"a=1");
+        QVERIFY(Inline::saveConfig(file,"a=1","a=3").ok());
+        QCOMPARE(readFile(file),"a=3");
     }
 
     void menuNeverExecutesSearchHits() {
@@ -502,7 +517,7 @@ private slots:
             "            -Q) echo 'folio 2' ;;\n"
             "            -Si) printf 'Name : firefox\\nDescription : Browse the web\\nName : folio\\nDescription : Files\\n' ;;\n"
             "        esac");
-        mock("xdg-terminal-exec","printf '%s\\n' \"$@\" > \"$HOME/args\"");
+        mock("sudo","test -t 0 || exit 3; printf '%s\\n' \"$@\" > \"$HOME/args\"; read -r answer; test \"$answer\" = q");
         mock("omarchy-plugin-catalog","echo '[]'");
         mock("curl","case \"$*\" in\n"
             "        *plugins.omarchy.org*) echo '{\"mode\":\"production\",\"stateSchemaVersion\":2,\"plugins\":[{\"id\":\"fox.cloud\",\"repo\":\"https://github.com/fox/cloud\",\"sourceType\":\"community\",\"manifestPath\":\"manifest.json\",\"repositoryLayout\":\"root-plugin\",\"installAvailable\":true,\"installCommand\":\"ignored\",\"upstreamCheckStatus\":\"passed\",\"name\":\"Cloud\"}]}' ;;\n"
@@ -514,6 +529,7 @@ private slots:
         Backend backend([](QString) {return Page{};});
         auto &store = *backend.store();
         QSignalSpy messages(&store,&Store::message);
+        QSignalSpy commands(&store,&Store::tool);
         store.load("apps");
         QTRY_VERIFY(!store.busy());
         QCOMPARE(store.search("","all","",1)["total"].toInt(),2);
@@ -522,17 +538,17 @@ private slots:
         const QString args = dir.filePath("args");
         store.activate("custom/chromium",false,"");
         store.activate("folio",false,"");
-        QVERIFY(!QFileInfo::exists(args));
+        QVERIFY(commands.isEmpty());
         store.activate("firefox",false,"");
-        QTRY_COMPARE(readFile(args),"--app-id=org.omarchy.terminal\n--\nsudo\npacman\n-S\n--needed\nextra/firefox");
+        QCOMPARE(commands.takeFirst().first().toStringList(),QStringList({"sudo","pacman","-S","--needed","extra/firefox"}));
         store.activate("folio",true,"");
-        QTRY_VERIFY(readFile(args).endsWith("pacman\n-R\nfolio"));
+        QCOMPARE(commands.takeFirst().first().toStringList(),QStringList({"sudo","pacman","-R","folio"}));
         store.load("community");
         QTRY_VERIFY(!store.busy());
         QCOMPARE(store.search("","reviewed","",10)["total"].toInt(),0);
         QCOMPARE(store.search("","other","",10)["total"].toInt(),1);
         store.activate("fox.cloud",false,"");
-        QTRY_VERIFY(readFile(args).endsWith("omarchy-plugin-add\nhttps://github.com/fox/cloud"));
+        QCOMPARE(commands.takeFirst().first().toStringList(),QStringList({"omarchy-plugin-add","https://github.com/fox/cloud"}));
         store.load("themes");
         QTRY_VERIFY(!store.busy());
         QCOMPARE(store.search("","all","",10)["total"].toInt(),1);
@@ -617,12 +633,21 @@ private slots:
         QTRY_COMPARE(item(root,"storeGrid")->property("count").toInt(),1);
         QTest::keyClick(window,Qt::Key_Return);
         QTRY_VERIFY(item(root,"listingPage") && item(root,"listingPage")->isVisible());
-        QVERIFY(readFile(args).contains("omarchy-plugin-add"));
+        QVERIFY(!QFileInfo::exists(args));
         QTRY_VERIFY(item(root,"storeAction"));
         auto *button = item(root,"storeAction");
         QCOMPARE(button->property("text").toString(),"Install");
         QVERIFY(QMetaObject::invokeMethod(button,"click"));
-        QTRY_VERIFY(readFile(args).endsWith("extra/firefox"));
+        QTRY_COMPARE(readFile(args),"pacman\n-S\n--needed\nextra/firefox");
+        auto *terminal=window->findChild<QObject*>("terminalSheet");
+        QVERIFY(terminal);
+        QTRY_VERIFY(terminal->property("opened").toBool() && terminal->property("running").toBool());
+        QTest::keyClick(window,Qt::Key_Q);
+        QTest::keyClick(window,Qt::Key_Return);
+        QTRY_VERIFY(!terminal->property("running").toBool());
+        QCOMPARE(terminal->property("outcome").toString(),"Finished");
+        click("terminalDone");
+        QTRY_VERIFY(!terminal->property("visible").toBool() && !store.busy());
         click("listingBack");
         QTRY_VERIFY(!item(root,"listingPage"));
         QCOMPARE(item(root,"storeSearch")->property("text").toString(),"firefox");
@@ -805,6 +830,10 @@ private slots:
             else qputenv("XDG_STATE_HOME",state);
         });
         QVERIFY(Glass::path().startsWith(dir.path()+"/"));
+        const auto profile = Motion::read().path;
+        QVERIFY(profile.startsWith(dir.path()+"/"));
+        QVERIFY(QDir().mkpath(QFileInfo(profile).absolutePath()));
+        QVERIFY(write(profile,"liquid\n"));
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
@@ -826,7 +855,12 @@ private slots:
             page.toggle("switch","Switch",{},"off",{"true"});
             page.actions["switch"].run = [&](QString) { ++calls; return Result{}; };
             page.actions["demo"].run = [&](QString) { ++calls; return Result{}; };
-            page.slider("volume","Volume",{},45,{"true"});
+            if (name=="sound")
+                page.slider("volume","Volume",{},45,{"true"});
+            if (name=="input") {
+                for (int i=0; i<14; ++i) page.info(QString::number(i),"");
+                page.toggle("scroll","Natural scrolling",{},"off",{"true"});
+            }
             page.info("Unavailable",{});
             if (name=="windows") {
                 page.group("Motion");
@@ -863,6 +897,11 @@ private slots:
         QTRY_VERIFY(item(root,"row-demo"));
         auto *glass = window->findChild<QObject *>("glassSheet");
         QVERIFY(glass);
+        auto selectTab = [&](int tab) {
+            QSignalSpy frame(window,&QQuickWindow::frameSwapped);
+            click(item(root,"glass-tab-"+QString::number(tab)));
+            QTRY_VERIFY(!frame.isEmpty());
+        };
         auto openGlass = [&] {
             QTest::keyClick(window,Qt::Key_G,Qt::ControlModifier);
             QTRY_VERIFY(glass->property("opened").toBool());
@@ -874,6 +913,21 @@ private slots:
         lens->forceActiveFocus();
         QTest::keyClick(window,Qt::Key_Right);
         QVERIFY(lens->x()>start);
+        const auto grip = lens->mapToScene(lens->boundingRect().center()).toPoint();
+        const auto end = grip-QPoint(120,0);
+        QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,grip);
+        QTest::mouseMove(window,grip-QPoint(30,0));
+        QTest::mouseMove(window,end);
+        QVERIFY(lens->property("pressed").toBool());
+        QVERIFY(lens->x()<start);
+        if (window->property("moving").toBool())
+            QVERIFY(lens->width()>lens->property("restWidth").toDouble());
+        QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,end);
+        QTRY_VERIFY(qAbs(lens->property("velocity").toDouble())<0.01);
+        QVERIFY(lens->x()<start);
+        click(item(root,"look-1"));
+        QCOMPARE(window->property("glass").toMap()["accent"].toInt(),0xefbe70+1);
+        selectTab(1);
         click(item(root,"glass-preset-3"));
         QCOMPARE(window->property("glass").toMap()["reflection"].toInt(),96);
         QTest::keyClick(window,Qt::Key_Escape);
@@ -881,20 +935,35 @@ private slots:
         QCOMPARE(backend.glass(),Glass::defaults());
         QVERIFY(!QFileInfo::exists(Glass::path()));
         openGlass();
+        selectTab(1);
         click(item(root,"glass-preset-0"));
+        QCOMPARE(window->property("glass").toMap()["blur"].toInt(),12);
         auto *blur = item(root,"glass-blur");
         QVERIFY(blur);
         blur->forceActiveFocus();
         QTest::keyClick(window,Qt::Key_Right);
+        selectTab(2);
+        auto *spectrum = item(root,"glass-spectrum");
+        QVERIFY(spectrum && spectrum->width()>200);
+        click(spectrum);
+        QVERIFY(window->property("glass").toMap()["dye"].toInt()>0);
         click(item(root,"glass-tint-3"));
+        click(item(root,"color-accent"));
+        auto *hex = item(root,"glass-hex");
+        QVERIFY(hex);
+        hex->forceActiveFocus();
+        QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);
+        for (char c : QByteArray("02a9ff")) QTest::keyClick(window,c);
         click(item(root,"glass-apply"));
         QTRY_VERIFY(!glass->property("visible").toBool());
         QTRY_VERIFY(!backend.busy() && !backend.loading());
         QCOMPARE(Glass::read()["blur"].toInt(),13);
         QCOMPARE(Glass::read()["tint"].toInt(),3);
+        QCOMPARE(Glass::read()["accent"].toInt(),0x02a9ff+1);
         QVERIFY(!Glass::save(Glass::defaults(),Glass::defaults()).ok());
         openGlass();
         click(item(root,"glass-reset"));
+        QTRY_VERIFY(item(root,"glass-apply")->isEnabled());
         click(item(root,"glass-apply"));
         QTRY_VERIFY(!glass->property("visible").toBool());
         QTRY_VERIFY(!backend.busy() && !backend.loading());
@@ -915,10 +984,14 @@ private slots:
         QTRY_COMPARE(calls.load(),1);
         QTRY_VERIFY(!backend.loading() && !backend.busy());
         QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(!backend.indexing());
+        for (auto id : pageIds())
+            if (id!="overview" && id!="store") QVERIFY(backend.controls().contains(id));
         for (char c : QByteArray("volume")) QTest::keyClick(window,c);
         QCOMPARE(item(root,"search")->property("text").toString(),"volume");
         QTest::keyClick(window,Qt::Key_Return);
         QTRY_COMPARE(backend.current(),"sound");
+        QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->property("row").toMap()["id"]=="volume");
         backend.select("overview");
         QTRY_VERIFY(!backend.loading());
         QTRY_VERIFY(item(root,"quick-wifi") && item(root,"quick-wifi")->isEnabled());
@@ -974,6 +1047,23 @@ private slots:
         QTest::keyClick(window,Qt::Key_Return);
         QTRY_COMPARE(backend.current(),"power");
         QTRY_VERIFY(!backend.loading());
+        // Search both across sections and on an already instantiated page.
+        for (int pass=0; pass<2; ++pass) {
+            QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+            for (char c : QByteArray("natural")) QTest::keyClick(window,c);
+            QTest::keyClick(window,Qt::Key_Return);
+            QTRY_VERIFY(item(root,"row-scroll") && item(root,"row-scroll")->hasActiveFocus());
+            auto *target = item(root,"row-scroll");
+            QTRY_VERIFY(target->mapToScene({0,target->height()}).y()<=window->height()+1);
+            QCOMPARE(calls.load(),1);
+        }
+        QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
+        for (char c : QByteArray("refraction")) QTest::keyClick(window,c);
+        QTest::keyClick(window,Qt::Key_Return);
+        QTRY_VERIFY(glass->property("opened").toBool());
+        QTRY_VERIFY(item(root,"glass-refraction")->hasActiveFocus());
+        QTest::keyClick(window,Qt::Key_Escape);
+        QTRY_VERIFY(!glass->property("visible").toBool());
         for (auto name : pageIds()) {
             backend.select(name);
             QTRY_VERIFY(!backend.loading());

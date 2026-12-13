@@ -67,6 +67,9 @@ def main():
         if args.restore.resolve().parent != backups.resolve():
             raise SystemExit("Choose a backup made by connect-glass")
         return restore(args.restore)
+    if (control/"GlassBook.qml").is_file() and 'book.folder+"glass.json"' in (control/"GlassBook.qml").read_text():
+        print("Control Center has native Glass Studio support. No patch needed.")
+        return
     changes = {}
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -87,17 +90,32 @@ def main():
                 changes[control/name] = compile_dir/name
         else:
             binary = control/"omaset-glass.frag.qsb"
+        styles = [control/"BarWidget.qml"]
         if (bar/"manifest.json").is_file():
             entry = json.loads((bar/"manifest.json").read_text())["entryPoints"]["bar"]
             if not re.fullmatch(r"build_[a-zA-Z0-9]+/Bar\.qml",entry):
                 raise SystemExit("Unsupported Glass Bar layout")
             base = (bar/entry).parent
+            styles.append(base/"glass/GlassStyle.qml")
             names = ["glass/GlassStyle.qml","glass/GlassSurface.qml","Bar.qml"]
             if "omaset-glass.frag.qsb" not in (base/names[1]).read_text():
                 prepare(base,work/"bar","glass-bar.patch",names)
                 changes[base/"glass"/binary.name] = binary
                 for name in names:
                     changes[base/name] = work/"bar"/name
+        # Upgrade the original connector without replacing local plugin edits.
+        for i, path in enumerate(styles):
+            source = changes.get(path, path)
+            if source.is_symlink() or not path.resolve().is_relative_to(plugins.resolve()):
+                raise SystemExit(f"Unexpected source {source}")
+            if "readonly property int glassDye:" in source.read_text():
+                continue
+            staging = work/f"colors{i}"
+            staging.mkdir()
+            shutil.copy2(source,staging/"style.qml")
+            subprocess.run(["patch","-p0","--batch","--forward","--fuzz=0","-i",str(assets/"color.patch")],
+                           cwd=staging,check=True)
+            changes[path] = staging/"style.qml"
         if args.check or not changes:
             print("Validated changes",len(changes))
             return

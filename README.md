@@ -1,4 +1,4 @@
-![Overview in the Tokyo Night theme](docs/overview.png)
+![Overview with the Cozy UI wallpaper](docs/overview.png)
 
 # Omarchy Settings
 
@@ -15,7 +15,7 @@ Start in a terminal inside an up-to-date Omarchy session. Use your regular accou
 **1. Install build dependencies** if you don't already have them.
 
 ```sh
-sudo pacman -S --needed git curl xdg-terminal-exec base-devel cmake qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-imageformats qt6-wayland python
+sudo pacman -S --needed git curl libvterm lua base-devel cmake qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-imageformats qt6-wayland python
 ```
 
 **2. Download and build the app.** The executable is called `omaset`.
@@ -46,7 +46,7 @@ Press **Super + Space** and search for **Omarchy Settings**, or run `~/.local/bi
 
 Drag **Display** or **Sound** to adjust brightness or volume. Click the speaker to mute or unmute. Scrolling over a slider moves the page and leaves the level alone. The shortcuts below open keyboard shortcuts, the default terminal setting, power controls and motion settings.
 
-Press **/** and type a term like `volume` or `touchpad`. Use the arrow keys to select a result and press **Enter**. An arrow pointing up and right opens a separate tool.
+Press **Ctrl+F** or **/** for **All settings**. Leave the field empty to browse or type a term like `natural scrolling`, `time zone` or `rim light`. Use the arrow keys and **Enter** to focus a setting. Selecting a result never changes its value. Press **Ctrl+R** in search to check for new devices.
 
 In **Appearance**, select a miniature desktop or press **Ctrl+←** or **Ctrl+→** to preview a theme. Only the Settings window changes while you browse. Choose **Apply theme** to switch the desktop, or press **Esc** to cancel. **View all** opens the searchable gallery. Filter by dark, light or custom themes. Switch to **Wallpapers** to preview still images for the active theme. Use **Manage** for the native video picker, personal wallpaper folder, theme updates and removal. Installing from a URL through Omarchy’s native installer also applies the theme.
 
@@ -60,17 +60,20 @@ When the Control Center motion layer is installed, both apps share one profile. 
 
 ## Glass style
 
-Press **Ctrl+G** or open **Appearance → Glass style**. You can also reach the editor from **Windows → Motion**. Choose **Clear**, **Liquid**, **Frosted** or **Prism**. Drag the sample over your wallpaper or focus it with Tab and move it with the arrow keys. Changes stay in the preview until you choose **Apply**. **Esc** cancels the preview. **Reset** followed by **Apply** restores the default style and turns off desktop blur matching.
+Press **Ctrl+G** or open **Appearance → Glass style**. You can also reach the editor from **Windows → Motion**. Drag the sample over your wallpaper or focus it with Tab and move it with the arrow keys. Changes stay in the preview until you choose **Apply**. **Esc** cancels the preview. **Reset** followed by **Apply** restores the default style and turns off desktop blur matching.
 
 ![Glass editor with a live wallpaper preview](docs/glass.png)
 
-- **Background blur** softens wallpaper detail. **Transparency** controls how much shows through.
-- **Reflections** sets how much wallpaper color the edges pick up. **Refraction** bends the image along the rim.
-- **Highlights** and **Light angle** position the shine. **Roundness**, **Saturation** and **Tint** change the shape and color.
+- **Looks** offers 18 starting points including Editorial, Victorian and Urban. Pick a card, then scroll for more. A look changes the glass and heading style. Your wallpaper and installed Omarchy theme stay in place.
+- **Glass** has Clear, Liquid, Frosted and Prism presets. Tune background blur, transparency, saturation, roundness, reflections, refraction, highlights and the light angle.
+- **Color** sets the surface, accent and rim light independently. Drag in the [color picker](docs/color.png) or type a six-digit hex code. **Use theme** resets the selected color. **Tint strength** controls the surface color.
+- **Details** adjusts the heading typeface, edge thickness, color dispersion, magnification, pointer response and shadow depth.
 
 The style follows the **Liquid** motion profile. Other profiles keep their own appearance. Settings uses a still wallpaper for reflections. Software rendering supports fewer effects.
 
 ### Optional Control Center and Glass Bar integration
+
+If your Control Center already includes Glass Studio, it reads the shared style directly. Surface color, edge and prism settings and supported motifs carry over. Per-widget overrides in Glass Studio still win. Heading fonts, accent and rim colors are local to Settings.
 
 Settings works on its own. For an existing ZaneRamseyGP Control Center with its motion layer, the connector also links installed Glass Bar pop-ups. It changes only the user plugins, backs up the affected files and leaves the bar layout intact. It requires Python, patch, luac and Qt 6 ShaderTools. Run these commands from the source checkout.
 
@@ -85,7 +88,7 @@ The connector checks the supported shader and patch context before installation.
 
 **Match desktop blur** is optional. In Liquid mode, enabling it or changing the matched blur reloads Hyprland on Apply. A zero value disables compositor blur. Higher values use up to three blur passes. This affects surfaces that support compositor blur. Third-party applications still draw their own controls. Reduced motion and software rendering can prevent the desktop effect.
 
-Inspect the saved values with `omaset glass --json`. For example, `omaset glass reflection 65` changes rim reflections. Most values range from 0 to 100, angle from 0 to 360 degrees, tint from 0 to 6 and desktop from 0 to 1. Desktop blur changes require `--confirm`. Preferences live in `$XDG_STATE_HOME/omarchy/control-center/glass.json`, normally under `~/.local/state`.
+Inspect the saved values with `omaset glass --json`. For example, `omaset glass reflection 65` changes rim reflections. Most values range from 0 to 100, angle from 0 to 360 degrees, tint from 0 to 6 and desktop from 0 to 1. Desktop blur changes require `--confirm`. The CLI represents custom surface, accent and rim colors as `dye`, `accent` and `gleam`. Each is the 24-bit RGB value plus one. Zero uses the default. Preferences live in `$XDG_STATE_HOME/omarchy/control-center/glass.json`, normally under `~/.local/state`.
 
 ## Store
 
@@ -97,12 +100,14 @@ Start on **Discover** for app collections, categories, shell plugins, installed 
 
 [App page](docs/app.png) · [Built-in plugin page](docs/plugin.png)
 
-- **Apps** shows a selection of 46 desktop apps when available in your local pacman databases. Filter by category, repository or installation status. The Omarchy and Arch Linux labels identify the package source. Packages can come from other publishers. **Open** starts an installed app when Settings can match it to a supported system launcher. **Install** and **Remove** open an interactive pacman transaction in your terminal. Check the dependency changes before confirming. Use **About & updates** for system updates.
-- **Plugins** opens with built-in plugins from the local Omarchy installation. **Installed** also shows local plugins. Use **Manage** to configure plugins through Omarchy. User plugins with their own manifest folder have **Update** and **Remove** actions with terminal confirmation.
-- **Verified snapshot** and **Unverified** browse community listings from the [Omarchy plugin directory](https://plugins.omarchy.org/). Only directly installable GitHub repositories with a passing upstream check are included. A verified snapshot means the directory’s verified revision matched its last observed and listed commit. Review the linked snapshot and current source. **Omarchy fetches the latest code, which may differ. Plugins can run with your account’s permissions.** Confirm the download and decide whether to enable it in Omarchy’s terminal prompts.
+- **Apps** shows a selection of 46 desktop apps when available in your local pacman databases. Filter by category, repository or installation status. The Omarchy and Arch Linux labels identify the package source. Packages can come from other publishers. **Open** starts an installed app when Settings can match it to a supported system launcher. **Install** and **Remove** open an interactive pacman transaction inside Settings. Check the dependency changes before confirming. Use **About & updates** for system updates.
+- **Plugins** opens with built-in plugins from the local Omarchy installation. **Installed** also shows local plugins. Use **Manage** to configure plugins through Omarchy. User plugins with their own manifest folder have **Update** and **Remove** actions with confirmation in the embedded terminal.
+- **Verified snapshot** and **Unverified** browse community listings from the [Omarchy plugin directory](https://plugins.omarchy.org/). Only directly installable GitHub repositories with a passing upstream check are included. A verified snapshot means the directory’s verified revision matched its last observed and listed commit. Review the linked snapshot and current source. **Omarchy fetches the latest code, which may differ. Plugins can run with your account’s permissions.** Confirm the download and decide whether to enable it in the terminal panel.
 - **Themes** loads the [community theme gallery](https://omarchy.org/themes/). You can also reach it from **Appearance → Get themes**. The swatches are sampled from the preview image. Review the repository and choose **Add theme**. Settings checks out a new theme under `~/.config/omarchy/themes`, skips existing names and rejects missing `colors.toml` files and symbolic links. Stay in the gallery to go straight to the local preview. Only **Apply theme** changes the desktop.
 
 Opening a community section fetches its directory and visible thumbnails. The directory cache lasts an hour and can be used offline if a refresh fails. Thumbnails need a connection. Settings ignores commands embedded in remote listings. Source labels and snapshot checks cannot guarantee the safety of third-party software.
+
+The embedded terminal runs one tool at a time. Review the command and any proposed changes before confirming. Use the tool’s normal exit key to finish. **Interrupt** sends Ctrl+C. Wait for package transactions to finish before closing the panel.
 
 ## What you can change
 
@@ -111,24 +116,24 @@ Opening a community section fetches its directory and visible thumbnails. The di
 | Overview | Wi-Fi, Bluetooth, Focus, microphone, brightness, sound and shortcuts | — |
 | Appearance | Theme and wallpaper previews, monospace font, text size, icon pack | Native theme and background tools |
 | Bar & dock | Bar visibility, edges, backgrounds, clock format, dock behavior | Plugins |
-| Windows | Layout, gaps, opacity, corners, motion profiles, animations | Hyprland appearance file |
-| Notifications | Do not disturb | History and reminders |
-| Network | Wi-Fi radio and connection details | Join a network, NetworkManager profiles, DNS, speed test |
-| Bluetooth & printers | Bluetooth power, connected devices, printer status | Pairing and print queues |
+| Windows | Layout, gaps, opacity, corners, motion profiles, animations, appearance file | — |
+| Notifications | Do not disturb, history, reminders | — |
+| Network | Wi-Fi, saved connections, NetworkManager profiles, common DNS providers | Speed test |
+| Bluetooth & printers | Bluetooth power, paired devices, printer status and default printer | Pairing and printer administration |
 | Displays | Per-output mode, scaling, rotation, backlight, night light | Monitor panel |
-| Sound | Default devices, levels, mute | App mixer and routing |
-| Keyboard & mouse | Key repeat, sensitivity, touchpad options and device switches | Layouts, shortcuts, input methods and custom rules |
+| Sound | Default devices, levels, mute, app volume, output routing, ALSA mixer | — |
+| Keyboard & mouse | Key repeat, sensitivity, touchpad options, switches, shortcut list and configuration files | Layout and input method setup |
 | Power & battery | Power profile, stay awake, lock and screensaver timing | Power panel |
-| Store | Apps, plugins and community theme galleries | Package transactions and plugin management |
-| Applications | Installed browsers, terminals, editors | Install, remove, other defaults and startup file |
-| Privacy & security | Current account and camera tuning availability | Password, lock, authentication, tuned camera |
-| Time & language | Current locale, time zone and network time status | Language, formats, time zone and clock |
-| Storage | Mounted disk usage | Disks, files and snapshot creation |
-| Accessibility | Text size, reduced motion and repeat timing | Dictation and shortcut reference |
-| About & updates | OS and hardware details | Rename computer, system monitor, updates and manual |
+| Store | Catalog, themes, package and plugin transactions | Plugin management and installed apps |
+| Applications | Browsers, terminals, editors, startup file and Store | More defaults |
+| Privacy & security | Account, password prompt, supported camera adjustments | Lock and security setup |
+| Time & language | Language, formats, time zone, clock format and network time status | System authentication when required |
+| Storage | Usage, disk list and snapshot prompt | Disk administration and file manager |
+| Accessibility | Text size, reduced motion, repeat timing and shortcut list | Dictation setup |
+| About & updates | OS and hardware details, device name and process monitor | Updates and manual |
 | More settings | Index of additional categories | Native Omarchy menus |
 
-Search combines the app's categories with labels from the installed stock Omarchy menu. A menu result takes you to the containing submenu. Omarchy applies its own visibility and hardware checks there. Conditional entries may be hidden on your machine. Custom launcher actions and arbitrary configuration keys are outside the index.
+Settings loads pages in the background and rechecks them on entry. Search includes individual controls and labels from the installed stock Omarchy menu. A menu result takes you to the containing submenu. Omarchy applies its own visibility and hardware checks there. Conditional entries may be hidden on your machine. Custom launcher actions and arbitrary configuration keys are outside the index.
 
 Most controls apply immediately. The app asks for confirmation before disruptive actions such as switching radios, changing display modes or disabling an input device. Display changes use Omarchy's persistent commands and have no automatic countdown to revert. The window reads the selected section on entry, on return from another app, after a change and when watched configuration files change. Use **Ctrl+R** for external device changes.
 
@@ -195,6 +200,8 @@ To apply a change, use `omaset set PAGE KEY VALUE --json` with an ID and value f
 
 ## How changes are saved
 
+The in-window file editor supports `looknfeel.lua`, `input.lua`, `bindings.lua` and `autostart.lua` in `~/.config/hypr`. It checks Lua syntax with `luac -p`, refuses symlinks and verifies that the file has not changed before saving atomically. Syntax checks cannot detect every Hyprland configuration error.
+
 Commands use argument arrays and a per-page allowlist. The backend delegates to Omarchy wherever possible. Idle timeout edits preserve other JSON values in `~/.config/omarchy/shell.json`. Input controls append or replace their own marked lines in `~/.config/hypr/input.lua`. Both paths use a lock, an atomic save and a sibling `.omaset.bak` file containing the previous version. After an input change the backend reloads Hyprland, checks config errors and verifies the active value. If verification fails, it restores the previous file unless another writer has changed it.
 
 ## Development
@@ -212,4 +219,4 @@ The [GitHub Actions example](docs/github-actions-test.yml) runs the build and te
 
 ## License
 
-[MIT](LICENSE). Screenshots show the Tokyo Night and Catppuccin Latte themes included with Omarchy.
+[MIT](LICENSE). Screenshots show Cozy UI, Tokyo Night and Catppuccin Latte.

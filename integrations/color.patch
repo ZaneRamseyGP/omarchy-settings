@@ -1,0 +1,11 @@
+--- style.qml
++++ style.qml
+@@ -28,5 +28,6 @@
+   readonly property real glassAlpha: glassValue("transparency",50)
+-  readonly property color glassTint: ["transparent","#72a5ff","#aa83ff","#ed79ac","#ea9260","#dbbd53","#48be99"][glassValue("tint",0,6)]
++  readonly property int glassDye: glassValue("dye",0,16777216)
++  readonly property color glassTint: glassDye ? "#"+(glassDye-1).toString(16).padStart(6,"0") : ["transparent","#72a5ff","#aa83ff","#ed79ac","#ea9260","#dbbd53","#48be99"][glassValue("tint",0,6)]
+   function toned(base) {
+-    return glassTint.a > 0 ? Qt.tint(base,Qt.alpha(glassTint,.20)) : base
++    return glassTint.a > 0 ? Qt.tint(base,Qt.alpha(glassTint,glassValue("mix",20)*.01)) : base
+   }

@@ -1,14 +1,33 @@
 #include "backend.h"
 #include "motion.h"
+#include "inline.h"
+#include "toolsession.h"
 
 #include <QDir>
 #include <QFutureWatcher>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QtConcurrentRun>
 
 namespace {
+// Keep only the translated labels and navigation keys. Device values and
+// executable actions belong to the currently open page, never to search.
+QVariantList controlLabels(const Page &page) {
+    QVariantList entries;
+    for (const auto &value : page.groups) {
+        const auto group = value.toMap();
+        const auto rows = group["rows"].toList();
+        for (const auto &value : rows) {
+            const auto row = value.toMap();
+            if (row["id"].toString().isEmpty()) continue;
+            entries.append(QVariantMap{{"target",row["id"]},{"title",row["title"]},{"group",group["title"]}});
+        }
+    }
+    return entries;
+}
+
 template<typename T, typename Task, typename Done>
 void background(QObject *owner, Task task, Done done) {
     auto *watcher = new QFutureWatcher<T>(owner);
@@ -93,18 +112,70 @@ void Backend::translateMenus(QString language) {
             part += (part.isEmpty() ? "" : ".")+piece;
             path << label(part);
         }
+        QStringList aliases;
+        for (const auto &alias : entries[id].toObject()["aliases"].toArray())
+            aliases << alias.toString();
         m_menus.append(QVariantMap{{"title",label(id)},{"path",path.join("  /  ")},{"route",route},
-                                   {"keywords",id+" "+entries[id].toObject()["label"].toString()}});
+                                   {"keywords",id+" "+entries[id].toObject()["label"].toString()+" "+aliases.join(' ')}});
     }
     emit menusChanged();
+    indexSettings(m_searching, true);
     refresh();
+}
+
+// Warm one page at a time after first paint. Reuse the same snapshots for
+// the directory so conditional settings and per-monitor IDs stay accurate.
+void Backend::indexSettings(bool active, bool reset) {
+    m_searching = active;
+    if (reset) {
+        ++m_indexGeneration;
+        m_controls.clear();
+        m_cache.clear();
+        emit controlsChanged();
+        if (m_indexing) {
+            m_indexing = false;
+            emit indexingChanged();
+        }
+    }
+    if (m_searching && !m_indexing) scanNext();
+}
+
+void Backend::scanNext() {
+    QStringList pending = pageIds();
+    pending.removeAll("overview"); // Shortcuts to controls on other pages.
+    pending.removeAll("store");
+    for (auto it=m_controls.cbegin(); it!=m_controls.cend(); ++it)
+        pending.removeAll(it.key());
+    if (!m_searching || pending.isEmpty()) {
+        if (m_indexing) {
+            m_indexing = false;
+            emit controlsChanged();
+            emit indexingChanged();
+        }
+        return;
+    }
+    const auto id = pending.first();
+    if (!m_indexing) {
+        m_indexing = true;
+        emit indexingChanged();
+    }
+    background<Page>(this, [loader=m_loader,id] { return loader(id); },
+        [this,id,generation=m_indexGeneration](Page page) {
+            if (generation != m_indexGeneration) return;
+            if (!m_controls.contains(id)) {
+                m_controls.insert(id,controlLabels(page));
+                page.actions.clear();
+                m_cache.insert(id,page);
+            }
+            scanNext();
+        });
 }
 
 void Backend::select(QString id) {
     if (m_busy || !pageIds().contains(id) || id == m_current)
         return;
     m_current = id;
-    m_page = {};
+    m_page = m_cache.value(id);
     emit currentChanged();
     emit pageChanged();
     refresh();
@@ -132,7 +203,16 @@ void Backend::refresh() {
             m_linked = loaded.linked;
             emit glassChanged();
         }
+        if (m_current!="overview" && m_current!="store") {
+            const auto labels = controlLabels(loaded.page);
+            if (m_controls.value(m_current)!=labels) {
+                m_controls.insert(m_current,labels);
+                emit controlsChanged();
+            }
+        }
         m_page = loaded.page;
+        m_cache.insert(m_current,m_page);
+        m_cache[m_current].actions.clear();
         m_size = loaded.size;
         m_wallpaper = loaded.wallpaper;
         m_profile = loaded.motion.profile;
@@ -141,6 +221,10 @@ void Backend::refresh() {
         watch();
         if (changed)
             emit pageChanged();
+        if (!m_pending.isEmpty()) {
+            m_pending.clear();
+            emit pendingChanged();
+        }
         emit loadingChanged();
     });
 }
@@ -154,16 +238,90 @@ void Backend::submit(std::function<Result()> task) {
     background<Result>(this, task, [this](Result result) {
         m_busy = false;
         emit busyChanged();
-        if (!result.ok())
+        if (!result.ok()) {
+            m_pending.clear();
+            emit pendingChanged();
             emit message(result.error,true);
+        }
         refresh();
     });
 }
 
 void Backend::apply(QString id, QString value, bool confirmed) {
-    if (m_loading)
+    if (m_busy || (m_loading && m_page.groups.isEmpty())) return;
+    // No free-form commands from QML. Only the named action on its own
+    // page can start a tool, with the same confirmation as the source row.
+    static const QHash<QString,Args> tools{
+        {"network/connections",{"nmtui","connect"}},{"network/profiles",{"nmtui","edit"}},
+        {"security/password",{"passwd"}},{"storage/snapshot",{"omarchy","snapshot","create"}},
+        {"system/resources",{"btop"}},{"sound/mixer",{"alsamixer"}},
+        {"appearance/installTheme",{"omarchy-theme-install"}},{"appearance/updateThemes",{"omarchy-theme-update"}}
+    };
+    const auto command=tools.value(m_current+"/"+id);
+    if (value.isEmpty() && !command.isEmpty()) {
+        auto launch=[this,id,confirmed,command](const Page &page) {
+            const auto action=page.actions.value(id);
+            if (!action.run || !action.external || !action.allowed.contains("") ||
+                (!confirmed && !action.confirmation.isEmpty())) return;
+            emit tool(command);
+        };
+        if (m_loading && m_page.actions.isEmpty()) {
+            connect(this,&Backend::loadingChanged,this,[this,launch,section=m_current] {
+                if (section==m_current && !m_loading && !m_busy) launch(m_page);
+            },Qt::SingleShotConnection);
+        } else launch(m_page);
         return;
-    submit([page=m_page,id,value,confirmed]{ return page.apply(id,value,confirmed,true); });
+    }
+    if (!value.isEmpty()) {
+        m_pending = {{"page",m_current},{"id",id},{"value",value}};
+        emit pendingChanged();
+    }
+    submit([page=m_page,loader=m_loader,section=m_current,stale=m_loading,id,value,confirmed] {
+        if (!stale) return page.apply(id,value,confirmed,true);
+        const auto live = loader(section);
+        return live.apply(id,value,confirmed,true);
+    });
+}
+
+QObject *Backend::attachTool(QObject *parent) {
+    auto item=qobject_cast<QQuickItem*>(parent);
+    if (!item) return nullptr;
+    auto session=new ToolSession(item);
+    session->bind(this);
+    auto size=[item,session] { session->setSize(item->size()); };
+    connect(item,&QQuickItem::widthChanged,session,size);
+    connect(item,&QQuickItem::heightChanged,session,size);
+    size();
+    return session;
+}
+
+void Backend::inspect(QString id) {
+    const auto path=Inline::configPath(m_current,id);
+    background<QVariantMap>(this,[path,id] {
+        return path.isEmpty() ? Inline::inspect(id) : Inline::readConfig(path);
+    },[this,id](QVariantMap data) { emit inspected(id,data); });
+}
+
+void Backend::saveDetails(QString id, QString original, QString text, int minutes) {
+    if (m_busy) return;
+    const auto path=Inline::configPath(m_current,id);
+    const auto section=m_current;
+    m_busy=true;
+    emit busyChanged();
+    background<Result>(this,[=] {
+        if (!path.isEmpty()) return Inline::saveConfig(path,original,text);
+        if (section=="notifications" && id=="reminders" && minutes>0 && minutes<=10080 && text.size()<=250)
+            return run({"omarchy","reminder",QString::number(minutes),text});
+        if (section=="system" && id=="hostname" &&
+            QRegularExpression("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$").match(text).hasMatch())
+            return run({"omarchy","setup","hostname",text},30000);
+        return Result{{},QCoreApplication::translate("Settings","Setting or value unavailable")};
+    },[this](Result result) {
+        m_busy=false;
+        emit busyChanged();
+        emit detailsSaved(result.error);
+        if (result.ok()) refresh();
+    });
 }
 
 void Backend::openMenu(QString route) {
@@ -176,7 +334,10 @@ void Backend::openMenu(QString route) {
 }
 
 void Backend::saveGlass(QVariantMap values, QVariantMap previous) {
-    if (m_busy || m_loading) return;
+    // Saving the glass file is independent of device discovery. Its own
+    // locked comparison rejects concurrent edits.
+    if (m_busy) return;
+    ++m_generation;
     m_busy = true;
     emit busyChanged();
     background<Result>(this, [values,previous] { return Glass::save(values,previous); },

@@ -30,6 +30,8 @@ int cli(QStringList args) {
             auto previous = values;
             bool ok = false;
             values[args[1]] = args[2].toInt(&ok);
+            if (args[1]=="tint") values["dye"]=0;
+            if (args[1]=="dye") values["tint"]=0;
             if (!ok) return reply({},"Expected an integer");
             if (!confirm && (args[1]=="desktop" || (args[1]=="blur" && previous["desktop"].toBool())))
                 return reply({},"Desktop blur can reload Hyprland. Use --confirm.");

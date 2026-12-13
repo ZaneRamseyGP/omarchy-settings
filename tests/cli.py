@@ -37,7 +37,14 @@ esac
         pages = self.call("list")["pages"]
         self.assertEqual(len(pages), len(set(pages)))
         for name in pages:
-            self.assertTrue(self.call("show",name)["groups"])
+            groups = self.call("show",name)["groups"]
+            self.assertTrue(groups)
+            rows = [row for group in groups for row in group["rows"] if row["id"]]
+            self.assertEqual(len(rows), len({row["id"] for row in rows}), name)
+            if name == "input":
+                actions = {row["id"]: row["title"] for row in rows}
+                self.assertEqual(actions["inputMethods"], "Input methods")
+                self.assertEqual(actions["input"], "Advanced input settings")
         self.assertEqual(self.call("show","appearance")["appearance"]["cards"][0]["id"],"midnight")
 
     def motion_row(self):
@@ -59,6 +66,19 @@ esac
         self.assertEqual(self.call("glass"),start)
         self.call("glass","blur","70",success=False)
         self.assertEqual(path.read_text(),"invalid")
+
+    def test_shared_color(self):
+        path = self.home / "state/omarchy/control-center/glass.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"tint": 7, "custom": "#00ff00", "future": 15}))
+        self.assertEqual(self.call("glass")["dye"], 0x00ff01)
+        self.call("glass","dye",str(0x1000000))
+        data = json.loads(path.read_text())
+        self.assertEqual((data["custom"], data["tint"], data["future"]), ("#ffffff", 7, 15))
+        self.call("glass","tint","3")
+        self.assertEqual(self.call("glass")["dye"], 0)
+        self.call("glass","accent",str(0x1000001),success=False)
+        self.call("glass","motif","13",success=False)
 
     def test_local_motion(self):
         self.assertEqual(self.motion_row()["value"], "liquid")

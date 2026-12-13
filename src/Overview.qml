@@ -10,7 +10,7 @@ Column {
     readonly property var rows: backend.page.groups[0]?.rows || []
     readonly property int inset: width < 570 ? 16 : 28
     readonly property bool narrow: width < fs*28
-    function control(key) { return rows.find(item => item.id === key) }
+    function control(key) { return app.liveRow(rows.find(item => item.id === key)) }
     function toggle(row) { app.change(row,row.value === "on" ? "off" : "on") }
     spacing: 20
 

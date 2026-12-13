@@ -32,7 +32,7 @@ vec4 surface(vec2 p, float boundary, float depth, float flow, float press) {
     vec3 dark=mix(vec3(.064,.064,.077),vec3(.58,.58,.61),u.lightMode);
     vec3 pearl=mix(vec3(.87,.87,.89),vec3(.23,.23,.26),u.lightMode);
     vec3 trough=dark+vec3(.025*y+bevel*(.07-.12*y)+lip*(.2-.09*y));
-    vec3 fluid=pearl+vec3(-.046*y-.115*bevel+.18*lip);
+    vec3 fluid=pearl+vec3(-.055*y-.19*bevel+.26*lip+.083*bell((y+.64)/.18));
     fluid+=vec3(.038*bell((face-7.)/8.5)-.076*bell((face-1.8)/2.8));
     fluid=mix(fluid,trough,.35*u.quiet);
     vec3 color=mix(trough,fluid,filled);
@@ -40,7 +40,7 @@ vec4 surface(vec2 p, float boundary, float depth, float flow, float press) {
     float grip=1.-smoothstep(.48,1.36,length(vec2(p.x,max(0.,abs(p.y)-4.2))));
     float mark=mix(.96,.14,smoothstep(-2.,2.,boundary+4.97));
     color=mix(color,vec3(mix(mark,1.-mark,u.lightMode)),grip*.48*(1.-press));
-    float a=mix(.43+.36*bevel,.94,filled);
+    float a=mix(.35+.44*bevel,.83+.12*lip,filled);
     return vec4(color*a,a);
 }
 void main() {
@@ -59,9 +59,10 @@ void main() {
     vec4 result=surface(p,boundary,depth,flow,press);
     // Surface tension holds the leading edge under the pointer while the
     // trailing side draws out. Constrain both ends to the existing track.
-    if (press>.001 && abs(p.x)<50.) {
-        float left=max(-limit-mid,-9.-15.*max(flow,0.)-2.*min(flow,0.));
-        float right=min(limit-mid,9.+15.*max(-flow,0.)-2.*max(flow,0.));
+    if (abs(p.x)<50.) {
+        float cap=2.+7.*press;
+        float left=max(-limit-mid,-cap-15.*max(flow,0.)-2.*min(flow,0.));
+        float right=min(limit-mid,cap+15.*max(-flow,0.)-2.*max(flow,0.));
         float h=r-.44-.44*flow*flow;
         vec2 q=vec2(p.x-clamp(p.x,left,right),p.y);
         float d=h-length(q);
@@ -98,7 +99,7 @@ void main() {
         glass=mix(glass,vec4(0.,0.,0.,1.),shade);
         glass=mix(glass,vec4(1.),clamp(light,0.,1.));
         vec4 shadow=mix(result,vec4(0.,0.,0.,1.),.26*bell((d+.8)/2.3));
-        result=mix(result,mix(shadow,glass,smoothstep(-.45,.45,d)),press);
+        result=mix(result,mix(shadow,glass,smoothstep(-.45,.45,d)),.64+.36*press);
     }
     fragColor=clamp(result,0.,1.)*(u.qt_Opacity*smoothstep(-.4,.5,depth));
 }

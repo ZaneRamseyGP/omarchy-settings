@@ -424,7 +424,7 @@ void Store::activate(QString key, bool installed, QString operation) {
         watcher->setFuture(QtConcurrent::run(installTheme,repo));
         return;
     }
-    Args args{"xdg-terminal-exec","--app-id=org.omarchy.terminal","--"};
+    Args args;
     if (m_section=="apps") {
         args << "sudo" << "pacman";
         if (installed) args << "-R" << key;
@@ -432,13 +432,14 @@ void Store::activate(QString key, bool installed, QString operation) {
     } else if (!operation.isEmpty()) {
         args << (operation=="remove" ? "omarchy-plugin-remove" : "omarchy-plugin-update") << key;
     } else if (installed) {
-        args = {"omarchy","menu","summon","setup.plugin"};
+        const auto result=run({"omarchy","menu","summon","setup.plugin"},5000,true);
+        if (!result.ok()) emit message(result.error,true);
+        return;
     } else if (m_section=="community" && validRepo(repo)) {
         args << "omarchy-plugin-add" << repo;
     } else return;
-    auto result = run(args,5000,true);
-    if (!result.ok()) emit message(result.error,true);
-    else if (args.first()=="xdg-terminal-exec") emit message(tr("Continue in the terminal. Refresh after it closes."),false);
+    emit tool(args);
+
 }
 
 // Sample only the pixels already displayed by the preview. The website supplies

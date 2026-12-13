@@ -10,6 +10,8 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Concurrent Test ShaderTools)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm>=0.3)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
@@ -18,7 +20,7 @@ list(REMOVE_ITEM omaset_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(omaset_core STATIC ${omaset_sources})
 target_include_directories(omaset_core PUBLIC src)
 target_link_libraries(omaset_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Concurrent)
+  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Concurrent PkgConfig::VTERM)
 target_compile_options(omaset_core PUBLIC -Wall -Wextra)
 
 qt6_add_shaders(omaset_core glass_shaders

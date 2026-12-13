@@ -183,6 +183,16 @@ void appearance(Page &p) {
     p.choice("icons", tr("App icons"), {}, get(oma("icons current")), lines(oma("icons list")), oma("icons set"));
 }
 
+void clockFormat(Page &p, const QString &bar) {
+    const bool vertical = bar == "left" || bar == "right";
+    const QString key = vertical ? "verticalFormat" : "format";
+    const QStringList formats = vertical ? QStringList{"HH\n—\nmm","h\n—\nmm\nAP","HH\nmm"}
+                                         : QStringList{"dddd HH:mm","dddd h:mm AP","HH:mm","h:mm AP","yyyy-MM-dd HH:mm"};
+    p.choice("clock", tr("Clock format"), {}, get(oma("bar get omarchy.clock " + key)), formats,
+             oma("bar set omarchy.clock " + key), vertical ? QStringList{"14 — 30","2 — 30 PM","14 30"} :
+             QStringList{tr("Sunday 14:30"),tr("Sunday 2:30 PM"),"14:30","2:30 PM","2026-05-03 14:30"});
+}
+
 void desktop(Page &p) {
     const QStringList sides{"top","bottom","left","right"};
     const QStringList names{tr("Top"),tr("Bottom"),tr("Left"),tr("Right")};
@@ -192,13 +202,7 @@ void desktop(Page &p) {
     p.choice("position", tr("Position"), {}, bar, sides, oma("bar position"), names);
     p.choice("background", tr("Background"), {}, get(oma("bar background")), {"opaque","glassy","none"},
              oma("bar background"), {tr("Opaque"),tr("Glassy"),tr("Clear")});
-    const bool vertical = bar == "left" || bar == "right";
-    const QString key = vertical ? "verticalFormat" : "format";
-    const QStringList formats = vertical ? QStringList{"HH\n—\nmm","h\n—\nmm\nAP","HH\nmm"}
-                                         : QStringList{"dddd HH:mm","dddd h:mm AP","HH:mm","h:mm AP","yyyy-MM-dd HH:mm"};
-    p.choice("clock", tr("Clock format"), {}, get(oma("bar get omarchy.clock " + key)), formats,
-             oma("bar set omarchy.clock " + key), vertical ? QStringList{"14 — 30","2 — 30 PM","14 30"} :
-             QStringList{tr("Sunday 14:30"),tr("Sunday 2:30 PM"),"14:30","2:30 PM","2026-05-03 14:30"});
+    clockFormat(p,bar);
     p.group(tr("Dock"));
     QStringList positions = sides, labels = names;
     if (!flag("bar-off") && sides.contains(bar) && get(oma("dock position")) != bar) {
@@ -347,7 +351,30 @@ void sound(Page &p) {
         audioDevice(p,output);
     }
     p.group(tr("Mixer"));
-    p.open("mixer",tr("App volume and routing"),{},panel("audio"));
+    QStringList sinks,labels;
+    for (const auto &item : QJsonDocument::fromJson(get({"pactl","-f","json","list","sinks"}).toUtf8()).array()) {
+        const auto sink=item.toObject();
+        if (sink["index"].toInt(-1)<0) continue;
+        sinks << QString::number(sink["index"].toInt());
+        labels << sink["description"].toString(sink["name"].toString());
+    }
+    const auto apps = QJsonDocument::fromJson(get({"pactl","-f","json","list","sink-inputs"}).toUtf8()).array();
+    for (const auto &entry : apps) {
+        const auto stream=entry.toObject();
+        const int index=stream["index"].toInt(-1);
+        if (index<0) continue;
+        const auto id=QString::number(index);
+        const auto title=stream["properties"].toObject()["application.name"].toString("Audio "+id);
+        int volume=-1;
+        for (const auto &channel : stream["volume"].toObject())
+            volume=qMax(volume,qRound(100.*channel.toObject()["value"].toInt()/65536.));
+        p.slider("stream."+id+".volume",title,{},volume,{"pactl","set-sink-input-volume",id});
+        if (!sinks.isEmpty())
+            p.choice("stream."+id+".sink",tr("Output"),title,QString::number(stream["sink"].toInt()),sinks,
+                     {"pactl","move-sink-input",id},labels);
+        p.toggle("stream."+id+".mute",tr("Mute"),title,state(stream["mute"].toBool()),{"pactl","set-sink-input-mute",id});
+    }
+    p.open("mixer",tr("Hardware mixer"),"ALSA",{"alsamixer"},{},true);
 }
 
 void network(Page &p) {
@@ -360,9 +387,22 @@ void network(Page &p) {
                    {}, kind=="wifi" ? "network" : kind=="ethernet" ? "ethernet" : "security");
     }
     p.open("connections",tr("Available networks"),tr("Join Wi-Fi or switch connections"),panel("network"));
+    QStringList profiles, names;
+    for (const auto &line : lines({"nmcli","-t","-e","no","-f","UUID,NAME","connection","show"})) {
+        const auto id = line.section(':',0,0);
+        if (id.size()!=36 || !line.contains(':')) continue;
+        profiles << id;
+        names << line.section(':',1);
+    }
+    if (!profiles.isEmpty()) {
+        const auto active = lines({"nmcli","-t","-f","UUID","connection","show","--active"});
+        p.choice("savedNetwork",tr("Saved connections"),{},active.value(0,"-"),profiles,
+                 {"nmcli","connection","up","uuid"},names,tr("Switching connections may interrupt network access."));
+    }
     p.open("profiles",tr("Network profiles"),"NetworkManager",terminal("nmtui"),{},true);
     p.group(tr("Advanced"));
-    p.open("dns",tr("DNS provider"),get(oma("dns")),menu("setup.network.dns"));
+    p.choice("dns",tr("DNS provider"),{},get(oma("dns")),{"DHCP","Cloudflare","Google","AliDNS"},
+             oma("dns"),{},tr("Changing DNS can interrupt active connections."));
     p.open("speed",tr("Network speed test"),{},panel("speedtest"));
 }
 
@@ -376,19 +416,37 @@ void bluetoothControl(Page &p) {
 void devices(Page &p) {
     p.group(tr("Bluetooth"));
     bluetoothControl(p);
-    for (auto line : lines({"bluetoothctl","devices","Connected"}))
-        p.info(line.section(' ',2),tr("Connected"),{},"devices");
+    const auto connected = lines({"bluetoothctl","devices","Connected"});
+    QSet<QString> active;
+    for (const auto &line : connected) active.insert(line.section(' ',1,1));
+    for (const auto &line : lines({"bluetoothctl","devices","Paired"})) {
+        const auto address = line.section(' ',1,1);
+        if (address.size()!=17 || !line.startsWith("Device ")) continue;
+        const auto id = "paired."+address;
+        const bool on=active.remove(address);
+        p.row(id,line.section(' ',2),on ? tr("Connected") : tr("Disconnected"),"toggle",state(on),{}, {}, {}, "devices");
+        p.actions[id] = {{"on","off"},[address](QString v) {
+            return run({"bluetoothctl",v=="on" ? "connect" : "disconnect",address},15000);
+        },{}};
+    }
+    for (const auto &line : connected)
+        if (active.contains(line.section(' ',1,1))) p.info(line.section(' ',2),tr("Connected"),{},"devices");
     p.open("pair",tr("Pair and manage devices"),{},panel("bluetooth"));
     p.group(tr("Printers"));
-    for (auto line : lines({"lpstat","-a"}))
+    QStringList queues;
+    for (const auto &line : lines({"lpstat","-a"})) {
         p.info(line.section(' ',0,0),line.section(' ',1,2),{},"printers");
+        if (!line.isEmpty() && !line.startsWith('-')) queues << line.section(' ',0,0);
+    }
+    if (!queues.isEmpty())
+        p.choice("defaultPrinter",tr("Default printer"),{},get({"lpstat","-d"}).section(": ",-1),queues,{"lpoptions","-d"});
     p.open("printers",tr("Printers and queues"),"CUPS",{"system-config-printer"},{},true);
 }
 
 void input(Page &p) {
     p.group(tr("Keyboard"));
     p.open("keyboard",tr("Keyboard layouts"),{},oma("setup keyboard"),{},true);
-    p.open("input",tr("Input methods"),tr("Chinese, Japanese and Korean"),terminal("omarchy setup input"),{},true);
+    p.open("inputMethods",tr("Input methods"),tr("Chinese, Japanese and Korean"),terminal("omarchy setup input"),{},true);
     p.open("keys",tr("Keyboard shortcuts"),tr("Search active keybindings"),oma("menu keybindings"),{},true);
     auto editor = [&](QString id, QString title) {
         p.open(id,title,id+".lua",oma("launch editor")+Args{QDir::homePath()+"/.config/hypr/"+id+".lua"},{},true);
@@ -495,31 +553,67 @@ void notifications(Page &p) {
     dndControl(p);
     p.open("history",tr("Notification history"),{},oma("shell notifications showHistory"));
     p.group(tr("Reminders"));
-    p.open("reminders",tr("Show reminders"),{},oma("reminder show"));
+    auto reminders = QJsonDocument::fromJson(get(oma("reminder show --json")).toUtf8()).object();
+    for (const auto &entry : reminders["reminders"].toArray()) {
+        const auto reminder = entry.toObject();
+        p.info(reminder["label"].toString(),reminder["atTime"].toString(),reminder["remaining"].toString(),"reminders");
+    }
+    if (reminders["active"].toBool())
+        p.open("clearReminders",tr("Clear reminders"),{},oma("reminder clear"),tr("Cancel all pending reminders?"));
+    p.open("reminders",tr("New reminder"),{},oma("reminder -i"));
 }
 
 void security(Page &p) {
     p.group(tr("Account"));
     p.info(tr("User"),qEnvironmentVariable("USER"),{},"account");
-    p.open("password",tr("Change password"),tr("Opens a terminal"),terminal("passwd"),{},true);
+    p.open("password",tr("Change password"),tr("Follow the prompts in Settings"),terminal("passwd"),{},true);
     p.open("lock",tr("Lock now"),{},oma("system lock"),tr("Lock this session now?"),true);
     p.group(tr("Authentication"));
     p.open("security",tr("Sign-in and security"),tr("Fingerprint, security keys, SSH and Secure Boot"),menu("setup.security"));
     auto camera = QJsonDocument::fromJson(get(oma("camera status --json")).toUtf8()).object();
-    if (camera["installed"].toBool())
-        p.open("camera",tr("Camera controls"),{},panel("camera"));
-    else
+    if (camera["installed"].toBool()) {
+        p.group(tr("Camera controls"));
+        auto control = [&](QString key,QString label,int from,int to) {
+            auto value=camera["values"].toObject()[key];
+            if (!value.isDouble()) return;
+            QStringList choices;
+            for (int n=from;n<=to;n+=5) choices << QString::number(n/100.,'f',2);
+            p.choice("camera."+key,label,{},QString::number(value.toDouble(),'f',2),choices,oma("camera "+key));
+        };
+        control("brightness",tr("Brightness"),-100,100);
+        control("contrast",tr("Contrast"),0,200);
+        control("gamma",tr("Gamma"),50,300);
+        control("warmth",tr("Warmth"),-100,100);
+        control("tint",tr("Tint"),-100,100);
+        control("saturation",tr("Saturation"),0,200);
+    } else
         p.info(tr("Camera tuning"),tr("Unavailable"));
 }
 
 void region(Page &p) {
     p.group(tr("Language and region"));
-    p.open("language",tr("Desktop language"),get(oma("language")),menu("setup.region.language"));
-    p.open("formats",tr("Regional formats"),tr("Dates, numbers and units"),Args{"omarchy-menu-region-formats"},{},true);
+    QStringList languages, names;
+    for (const auto &line : lines(oma("language list"))) {
+        const auto code = line.section('\t',1,1);
+        if (code.isEmpty() || code.startsWith('-')) continue;
+        languages << code;
+        names << line.section('\t',0,0)+"  ·  "+code;
+    }
+    p.choice("language",tr("Desktop language"),{},get(oma("language")),languages,oma("language"),names,
+             tr("Change the desktop language and session locale?"));
+    QStringList formats{"default"}, samples{tr("Follow desktop language")};
+    for (const auto &line : lines(oma("region formats list"))) {
+        if (!line.contains('\t') || line.startsWith('-')) continue;
+        formats << line.section('\t',0,0);
+        samples << line.section('\t',1).replace('\t',"  ·  ");
+    }
+    p.choice("formats",tr("Regional formats"),tr("Dates, numbers and units"),get(oma("region formats")),
+             formats,oma("region formats"),samples);
     p.group(tr("Date and time"));
-    p.open("zone",tr("Time zone"),QString::fromUtf8(QTimeZone::systemTimeZoneId()),terminal("omarchy menu timezone"),{},true);
+    p.choice("zone",tr("Time zone"),{},QString::fromUtf8(QTimeZone::systemTimeZoneId()),
+             lines({"timedatectl","list-timezones"}),{"timedatectl","set-timezone"});
     p.info(tr("Network time"),get({"timedatectl","show","-p","NTP","--value"}));
-    p.open("clock",tr("Clock format"),{},menu("appearance.top-bar.indicators.clock"));
+    clockFormat(p,get(oma("bar position")));
 }
 
 void storage(Page &p) {

@@ -6,12 +6,11 @@ Item {
     id: wash
     required property var app
     property real radius: 0
-    property GlassPane sample: null
-    readonly property bool preview: !!sample
+    property bool preview: false
     readonly property bool accelerated: app.shaders && (preview || app.liquid) && shader.status !== ShaderEffect.Error
     readonly property real amount: (preview || app.liquid) ? app.glass.blur / 100 : 0.7
     readonly property real strength: preview ? 1 : app.liquid ?
-        (app.light ? 0.26 : 0.46) + (app.glass.transparency-50)*0.002 : app.light ? 0.18 : 0.31
+        (app.light ? 0.27 : 0.45) + (app.glass.transparency-50)*0.002 : app.light ? 0.18 : 0.31
     ShaderEffect {
         id: shader
         anchors.fill: parent
@@ -20,10 +19,8 @@ Item {
         property vector2d crop: wash.app.paperCrop(width,height)
         property vector2d extent: Qt.vector2d(width,height)
         property real radius: wash.radius
-        property vector4d lens: wash.sample ? Qt.vector4d(wash.sample.x,wash.sample.y,wash.sample.width,wash.sample.height) : Qt.vector4d(0,0,0,0)
-        property real rounding: wash.sample?.radius || 0
-        property real softness: wash.amount
-        property real chroma: wash.app.glass.saturation/50
+        property real softness: wash.preview ? 0 : wash.amount
+        property real chroma: wash.preview ? 1 : wash.app.glass.saturation/50
         opacity: wash.strength*wash.app.paperStrength
         fragmentShader: "qrc:/backdrop.frag.qsb"
     }

@@ -7,6 +7,7 @@ Column {
     required property var app
     required property var row
     objectName: "row-motionProfile"
+    function focusControl() { return choices.itemAt(Math.max(0,row.choices.indexOf(row.value))) }
     padding: 18
     spacing: 12
     readonly property int fs: app.fs
@@ -34,6 +35,7 @@ Column {
         rowSpacing: 10
         uniformCellHeights: true
         Repeater {
+            id: choices
             model: picker.row.choices
             delegate: AbstractButton {
                 id: option
@@ -51,7 +53,6 @@ Column {
                 Accessible.name: picker.row.labels[index]
                 Accessible.description: picker.descriptions[index]
                 Accessible.checked: current
-                Component.onCompleted: if (current) picker.app.focusTarget(option,picker.row.id)
                 onVisualFocusChanged: if (visualFocus) picker.app.reveal(picker.height < picker.app.height-130 ? picker : option)
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: picker.app.change(picker.row,modelData)

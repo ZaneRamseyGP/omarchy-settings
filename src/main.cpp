@@ -47,6 +47,8 @@ int main(int argc, char *argv[]) {
     backend.translateMenus(translator.language());
     QObject::connect(&translator, &Translator::changed, &backend, [&] { backend.translateMenus(translator.language()); });
     backend.select(start);
+    // Fill the directory between interactions, after the first frame.
+    QTimer::singleShot(320,&backend,[&backend] { backend.indexSettings(true); });
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);

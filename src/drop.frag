@@ -33,7 +33,7 @@ void main() {
     vec2 radial=v/max(d,.001);
     float rim=smoothstep(.55,1.,d);
     float lift=clamp(press+.67*moving+u.rebound,0.,1.);
-    float glass=.16+.23*u.hover+.61*lift;
+    float glass=.46+.21*u.hover+.33*lift;
     vec2 nxy=radial*(.09*d+.9*rim);
     vec3 n=vec3(nxy,sqrt(max(.01,1.-dot(nxy,nxy))));
     vec3 ray=refract(vec3(0.,0.,-1.),n,1./1.46);
