@@ -15,15 +15,19 @@ Rectangle {
     required property int textSize
     required property string mono
     radius: Math.min(theme.radius,10)
+    required property bool wallpapers
+    required property int position
+    required property int count
+    signal step(int direction)
     signal changeWallpaper()
     signal applyPreview()
     signal cancelPreview()
     function focusApply() { applyButton.forceActiveFocus(Qt.TabFocusReason) }
 
-    readonly property int inset: width < 620 ? 20 : 30
-    readonly property int split: Math.round(Math.min(width * 0.63, Math.max(255, width * 0.36, textSize * 18)))
+    readonly property int inset: width < 620 ? 20 : 28
+    readonly property int split: Math.round(Math.min(width * 0.63, Math.max(255, width * 0.365, textSize * 18)))
     readonly property int block: Math.max(8, Math.round(height / 21))
-    implicitHeight: Math.max(205, textSize * 7 + 108, Math.min(266, Math.round(width * 0.30)))
+    implicitHeight: Math.max(205, textSize * 7 + 108, Math.min(278, Math.round(width * 0.32)))
     clip: true
 
     Image {
@@ -94,7 +98,7 @@ Rectangle {
                 radius: Math.min(theme.radius,4)
             }
             Text {
-                text: (banner.previewing ? qsTr("Preview") : qsTr("Current theme")).toUpperCase()
+                text: (banner.previewing ? qsTr("Preview") : banner.wallpapers ? qsTr("Wallpaper") : qsTr("Current theme")).toUpperCase()
                 font.family: banner.mono
                 font.pixelSize: Math.max(10,banner.textSize-3)
                 font.letterSpacing: 1.4
@@ -138,8 +142,8 @@ Rectangle {
             BannerButton {
                 objectName: "wallpaperButton"
                 visible: !banner.previewing
-                text: banner.width < 585 ? qsTr("Wallpaper") : qsTr("Change wallpaper")
-                symbol: "image"
+                text: banner.wallpapers ? qsTr("Add wallpapers") : banner.width < 585 ? qsTr("Wallpaper") : qsTr("Change wallpaper")
+                symbol: banner.wallpapers ? "files" : "image"
                 onClicked: banner.changeWallpaper()
             }
             BannerButton {
@@ -147,7 +151,7 @@ Rectangle {
                 objectName: "applyTheme"
                 visible: banner.previewing
                 primary: true
-                text: banner.width < 585 ? qsTr("Apply") : qsTr("Apply theme")
+                text: banner.width < 585 ? qsTr("Apply") : banner.wallpapers ? qsTr("Set wallpaper") : qsTr("Apply theme")
                 symbol: "check"
                 onClicked: banner.applyPreview()
             }
@@ -163,6 +167,45 @@ Rectangle {
         }
     }
 
+    Rectangle {
+        visible: banner.count > 1
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 14
+        width: arrows.width+6
+        height: arrows.height+6
+        color: Qt.alpha(banner.color,0.94)
+        radius: Math.min(theme.radius,5)
+        Row {
+            id: arrows
+            anchors.centerIn: parent
+            spacing: 6
+            BannerButton {
+                objectName: "previousPreview"
+                symbol: "next"
+                rotation: translator.rightToLeft ? 0 : 180
+                Accessible.name: qsTr("Previous")
+                onClicked: banner.step(-1)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: banner.position > 0 && photo.width > 225
+                text: banner.position + " / " + banner.count
+                color: banner.ink
+                font.family: banner.mono
+                font.pixelSize: Math.max(11,banner.textSize-2)
+                horizontalAlignment: Text.AlignHCenter
+            }
+            BannerButton {
+                objectName: "nextPreview"
+                rotation: translator.rightToLeft ? 180 : 0
+                symbol: "next"
+                Accessible.name: qsTr("Next")
+                onClicked: banner.step(1)
+            }
+        }
+    }
+
     component BannerButton: AbstractButton {
         id: button
         required property string symbol
@@ -170,7 +213,7 @@ Rectangle {
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
         implicitHeight: banner.textSize + 22
-        implicitWidth: text ? caption.implicitWidth+43 : implicitHeight
+        implicitWidth: text ? Math.min(caption.implicitWidth+43,banner.split-banner.inset-2*banner.block-(primary ? implicitHeight+6 : 0)) : implicitHeight
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
         background: Rectangle {
             radius: Math.min(5,theme.radius)
@@ -191,6 +234,10 @@ Rectangle {
                 id: caption
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !!button.text
+                width: Math.max(0,button.width-43)
+                minimumPixelSize: 10
+                fontSizeMode: Text.HorizontalFit
+                elide: Text.ElideRight
                 text: button.text
                 color: button.primary ? banner.accentInk : banner.ink
                 font.family: banner.mono

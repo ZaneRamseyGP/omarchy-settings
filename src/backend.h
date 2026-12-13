@@ -1,6 +1,7 @@
 #pragma once
 
 #include "settings.h"
+#include "store.h"
 #include <QFileSystemWatcher>
 #include <QTimer>
 
@@ -13,6 +14,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int textSize READ textSize NOTIFY pageChanged)
     Q_PROPERTY(QString logo READ logo CONSTANT)
+    Q_PROPERTY(Store *store READ store CONSTANT)
 
 public:
     using Loader = std::function<Page(QString)>;
@@ -21,6 +23,7 @@ public:
     QVariantList menus() const { return m_menus; }
     QString current() const { return m_current; }
     QString logo() const;
+    Store *store() { return &m_store; }
     bool busy() const { return m_busy; }
     bool loading() const { return m_loading; }
     int textSize() const { return m_size; }
@@ -42,6 +45,7 @@ private:
     void watch();
     void submit(std::function<Result()> action);
     Loader m_loader;
+    Store m_store;
     Page m_page;
     QVariantList m_menus;
     QString m_current;

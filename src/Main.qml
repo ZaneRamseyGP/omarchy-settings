@@ -24,8 +24,13 @@ ApplicationWindow {
     readonly property int rail: Math.min(width*0.72, Math.max(264, fs*18.4))
     // A preview is entirely local to this window. Only Apply changes the desktop.
     property string previewId: ""
+    property string addedTheme: ""
     readonly property var cards: look.cards || []
-    readonly property var preview: previewId && previewId !== look.id ? cards.find(c => c.id === previewId) : null
+    property bool wallpapers: false
+    readonly property var collection: wallpapers ? look.backgrounds || [] : cards
+    readonly property string activeId: (wallpapers ? look.activeBackground : look.id) || ""
+    readonly property var candidate: previewId && previewId !== activeId ? collection.find(c => c.id === previewId) : null
+    readonly property var preview: wallpapers ? null : candidate
     readonly property bool hasPreviewColors: !!preview?.colors?.background
     readonly property var colors: hasPreviewColors ? preview.colors : theme.colors
     readonly property color bg: colors.background || theme.background
@@ -45,9 +50,21 @@ ApplicationWindow {
     readonly property bool searching: query !== ""
     readonly property var look: backend.page.appearance
     readonly property bool appearance: backend.current === "appearance" && !!look.cards
-    readonly property bool typing: search.activeFocus
+    readonly property bool typing: search.activeFocus || libraryFiltering || !!market?.typing
+    readonly property StoreView market: storeLoader.item as StoreView
+    property string storeStart: "apps"
+    function openStore(section) {
+        storeStart = section
+        go("store")
+    }
+    function reload() {
+        if (market) market.reload(true)
+        else backend.refresh()
+    }
     property Item sampleChoice: null
     property bool expanded: false
+    readonly property ThemeLibrary studio: library.item as ThemeLibrary
+    readonly property bool libraryFiltering: !!studio?.typing
     property bool drawer: false
     property bool smallSearch: false
     property bool hasFocusBefore: false
@@ -65,7 +82,8 @@ ApplicationWindow {
         [ "sound",qsTr("Sound"),qsTr("Audio, volume, mute, microphone, mixer") ],
         [ "input",qsTr("Keyboard & mouse"),qsTr("Touchpad, touchscreen, shortcuts, natural scrolling, sensitivity, tap to click, layout") ],
         [ "power",qsTr("Power & battery"),qsTr("Power profile, stay awake, idle, screensaver, lock") ],
-        [ "apps",qsTr("Applications"),qsTr("Default browser, terminal, editor, install, remove, startup"),qsTr("System") ],
+        [ "store",qsTr("Store"),qsTr("Install apps, plugins and themes"),qsTr("System") ],
+        [ "apps",qsTr("Applications"),qsTr("Default browser, terminal, editor, install, remove, startup") ],
         [ "security",qsTr("Privacy & security"),qsTr("Account, user, password, camera, fingerprint, SSH") ],
         [ "region",qsTr("Time & language"),qsTr("Date, clock, region, time zone, formats") ],
         [ "storage",qsTr("Storage"),qsTr("Disk usage, home folder, snapshots, backup") ],
@@ -96,12 +114,15 @@ ApplicationWindow {
     }
     function go(id) {
         if (backend.busy) return
+        if (id!=="store") storeStart = "apps"
+        addedTheme = ""
         smallSearch = false
         search.clear()
         drawer = false
         sampleChoice = null
         expanded = false
         previewId = ""
+        wallpapers = false
         content.forceActiveFocus()
         scroll.contentY = 0
         backend.select(id)
@@ -116,16 +137,23 @@ ApplicationWindow {
         search.forceActiveFocus()
         search.selectAll()
     }
-    readonly property bool modalOpen: picker.visible || help.visible || confirm.visible
-    readonly property bool canBrowse: appearance && !typing && !searching && cards.length > 1
+    readonly property bool modalOpen: picker.visible || help.visible || confirm.visible || tools.visible || !!market?.modalOpen
+    readonly property bool canBrowse: appearance && !searching && !typing && collection.length > 1
         && !backend.busy && !drawer && !modalOpen
     function browse(step) {
-        const index = cards.findIndex(c => c.id === (previewId || look.id))
-        const next = cards[(index + step + cards.length) % cards.length]
-        previewId = next.id === look.id ? "" : next.id
+        studio?.browse(step)
+    }
+    function switchCollection(showWallpapers) {
+        previewId = ""
+        wallpapers = showWallpapers
         scroll.contentY = 0
         content.forceActiveFocus()
     }
+    function selectPreview(id) {
+        previewId = id === activeId ? "" : id
+        scroll.contentY = 0
+    }
+    onExpandedChanged: scroll.contentY = 0
     function change(row,value) {
         if (backend.busy || backend.loading || (row.kind !== "open" && value === row.value)) return
         if (row.confirmation) {
@@ -141,25 +169,40 @@ ApplicationWindow {
     }
     onCompactChanged: { drawer = false; smallSearch = searching }
     onActiveChanged: {
-        if (active && hasFocusBefore && !backend.loading) backend.refresh()
+        if (active && hasFocusBefore && !backend.loading) {
+            backend.refresh()
+            if (market && !market.modalOpen && !backend.store.busy) market.reload(false)
+        }
         if (active) hasFocusBefore = true
+    }
+    Connections {
+        target: backend.store
+        function onThemeAdded(name) {
+            if (win.market?.themes && !win.searching && !win.modalOpen && !win.drawer) {
+                win.go("appearance")
+                win.addedTheme = name
+            } else {
+                toast.show(qsTr("Theme added. Preview it in Appearance."),false)
+            }
+        }
     }
     Connections {
         target: backend
         function onPageChanged() {
             win.sampleChoice = null
-            if (!win.preview) win.previewId = ""
+            if (win.addedTheme && win.appearance) {
+                win.selectPreview(win.addedTheme)
+                win.addedTheme = ""
+            } else if (!win.candidate) win.previewId = ""
         }
         function onMessage(text,error) {
-            toast.caption = text
-            toast.open()
-            hideToast.restart()
+            toast.show(text,error)
         }
     }
 
     Shortcut { sequence: "Ctrl+F"; enabled: !win.modalOpen; onActivated: win.findSettings() }
     Shortcut { sequence: "/"; enabled: !win.typing && !win.modalOpen; onActivated: win.findSettings() }
-    Shortcut { sequence: "Ctrl+R"; enabled: !win.modalOpen; onActivated: backend.refresh() }
+    Shortcut { sequence: "Ctrl+R"; enabled: !win.modalOpen; onActivated: win.reload() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: win.close() }
     Shortcut { sequence: "Ctrl+W"; onActivated: win.close() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: win.close() }
@@ -170,13 +213,19 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Up"; enabled: !win.modalOpen; onActivated: win.go(win.sections[(win.selectedIndex+win.sections.length-1)%win.sections.length][0]) }
     Shortcut { sequence: "Ctrl+Right"; enabled: win.canBrowse; onActivated: win.browse(win.rtl ? -1 : 1) }
     Shortcut { sequence: "Ctrl+Left"; enabled: win.canBrowse; onActivated: win.browse(win.rtl ? 1 : -1) }
+    Shortcut { sequence: "Ctrl+B"; enabled: win.appearance && !win.searching && !win.modalOpen; onActivated: win.switchCollection(!win.wallpapers) }
+    Shortcut { sequence: "Ctrl+M"; enabled: win.appearance && !win.searching && !win.modalOpen; onActivated: tools.open() }
     Shortcut { sequence: "Ctrl+T"; enabled: win.appearance && !win.searching && !win.modalOpen; onActivated: win.expanded = !win.expanded }
     Shortcut {
         sequence: "Escape"
         enabled: !win.modalOpen
         onActivated: {
             if (win.drawer) win.drawer = false
+            else if (win.market && !win.searching && win.market.clearSearch()) return
+            else if (win.libraryFiltering) studio.clearSearch()
             else if (win.previewId && !win.typing) win.previewId = ""
+            else if (win.expanded && !win.searching) win.expanded = false
+            else if (win.wallpapers && !win.searching) win.switchCollection(false)
             else win.go(backend.current)
         }
     }
@@ -414,7 +463,7 @@ ApplicationWindow {
                                 id: navHit
                                 objectName: "nav-"+section.modelData[0]
                                 width: parent.width
-                                height: Math.max(33,win.fs+19)
+                                height: Math.max(31,win.fs+17)
                                 Accessible.name: section.modelData[1]
                                 onClicked: win.go(section.modelData[0])
                                 background: Rectangle {
@@ -486,8 +535,18 @@ ApplicationWindow {
                 }
                 Caption { visible: backend.busy; text: qsTr("Working…"); color: win.accent }
                 Tool { visible: win.compact; symbol: "search"; description: qsTr("Search settings"); onClicked: win.findSettings() }
-                Tool { symbol: "reload"; description: qsTr("Refresh"); onClicked: backend.refresh() }
+                Tool { symbol: "reload"; description: qsTr("Refresh"); onClicked: win.reload() }
                 Tool { symbol: "help"; description: qsTr("Keyboard shortcuts"); onClicked: help.open() }
+            }
+            Loader {
+                id: storeLoader
+                anchors.top: topLine.bottom
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width-2*content.pad
+                active: backend.current === "store"
+                visible: active && !win.searching
+                sourceComponent: StoreView { app: win; initial: win.storeStart }
             }
             Flickable {
                 id: scroll
@@ -496,7 +555,7 @@ ApplicationWindow {
                 width: parent.width
                 contentHeight: body.height+36
                 clip: true
-                visible: !win.searching
+                visible: !win.searching && !storeLoader.active
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
                 Column {
@@ -507,13 +566,18 @@ ApplicationWindow {
                     enabled: !backend.busy
                     Caption { visible: backend.loading && !backend.page.groups.length; text: qsTr("Loading…"); color: win.soft }
                     Loader {
+                        id: library
                         active: win.appearance
                         visible: active
                         width: parent.width
-                        sourceComponent: gallery
+                        sourceComponent: ThemeLibrary {
+                            app: win
+                            availableHeight: scroll.height
+                            onManage: tools.open()
+                        }
                     }
                     Repeater {
-                        model: backend.page.groups
+                        model: win.appearance && win.expanded ? [] : backend.page.groups
                         delegate: Column {
                             id: group
                             required property var modelData
@@ -595,127 +659,63 @@ ApplicationWindow {
         }
     }
 
-    Component {
-        id: gallery
-        Column {
-            spacing: 26
-            ThemeBanner {
-                id: banner
+    Sheet {
+        id: tools
+        objectName: "appearanceTools"
+        readonly property var actions: [
+            ["themePicker", "appearance", qsTr("Omarchy theme picker")],
+            ["wallpaper", "image", qsTr("Wallpaper and video picker")],
+            ["addBackground", "files", qsTr("Add wallpapers")],
+            ["installTheme", "install", qsTr("Install a theme")],
+            ["updateThemes", "reload", qsTr("Update extra themes")],
+            ["removeTheme", "remove", qsTr("Remove a theme")]
+        ]
+        contentItem: Column {
+            LayoutMirroring.enabled: win.rtl
+            LayoutMirroring.childrenInherit: true
+            spacing: 9
+            RowLayout {
                 width: parent.width
-                color: win.surface
-                ink: win.strong
-                accent: win.accent
-                accentInk: win.accentInk
-                textSize: win.fs
-                mono: win.mono
-                previewing: !!win.preview
-                title: win.preview?.name || win.look.name || qsTr("Custom")
-                wallpaper: win.preview ? win.preview.image : win.look.image || ""
-                swatches: win.preview ? win.preview.palette : [theme.colors.red, theme.colors.orange, theme.colors.yellow,
-                                                               theme.colors.green, theme.colors.blue, theme.colors.magenta]
-                enabled: !backend.loading
-                onChangeWallpaper: backend.apply("wallpaper","",false)
-                onApplyPreview: if (win.preview) backend.apply("theme",win.preview.id,false)
-                onCancelPreview: win.previewId = ""
+                Heading { Layout.fillWidth: true; text: qsTr("Manage appearance") }
+                Tool { symbol: "close"; description: qsTr("Close"); onClicked: tools.close() }
             }
-            Column {
+            ListView {
+                id: actionsList
                 width: parent.width
-                spacing: 12
-                RowLayout {
-                    width: parent.width
-                    SectionTitle { text: qsTr("Themes"); Layout.fillWidth: true }
-                    Hit {
-                        id: viewAll
-                        objectName: "allThemes"
-                        implicitWidth: viewLabel.implicitWidth+22
-                        implicitHeight: win.fs+12
-                        visible: win.cards.length > tiles.columns
-                        onClicked: win.expanded = !win.expanded
-                        Accessible.name: viewLabel.text
-                        Caption {
-                            id: viewLabel
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
-                            text: win.expanded ? qsTr("Show less") : qsTr("View all (%1)").arg(win.cards.length)
-                            font.pixelSize: win.fs-1
-                            font.weight: Font.DemiBold
-                            color: win.accent
-                        }
-                        Glyph {
-                            name: "next"
-                            side: 14
-                            ink: win.accent
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            rotation: win.expanded ? -90 : win.rtl ? 180 : 0
-                        }
+                height: Math.min(contentHeight,win.height-150)
+                clip: true
+                model: tools.actions.slice(0,win.look.extras ? 6 : 4)
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Hit {
+                    id: action
+                    required property var modelData
+                    width: actionsList.width
+                    height: win.fs+30
+                    objectName: "tool-"+modelData[0]
+                    Accessible.name: modelData[2]
+                    enabled: !backend.busy && !backend.loading
+                    onClicked: {
+                        tools.close()
+                        win.previewId = ""
+                        backend.apply(modelData[0],"",false)
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 9
+                        spacing: 12
+                        Glyph { name: action.modelData[1]; ink: win.accent }
+                        Caption { text: action.modelData[2]; Layout.fillWidth: true }
+                        Glyph { name: "open"; ink: win.soft; side: 15 }
                     }
                 }
-                Caption { visible: !win.cards.length; text: qsTr("No themes found") }
-                Grid {
-                    id: tiles
-                    width: parent.width
-                    columns: Math.max(2,Math.min(5,Math.floor((width+spacing)/(win.fs*9+spacing))))
-                    spacing: 14
-                    // Retain the first row while browsing, using the last slot for an off-screen preview.
-                    readonly property var firstRow: win.cards.slice(0, columns)
-                    readonly property bool showExtra: !!win.preview && !firstRow.some(c => c.id === win.preview.id)
-                    Repeater {
-                        model: win.expanded ? win.cards : tiles.firstRow
-                        delegate: Hit {
-                            id: card
-                            required property var modelData
-                            required property int index
-                            readonly property var entry: !win.expanded && index === tiles.columns-1 && tiles.showExtra
-                                ? win.preview || modelData : modelData
-                            readonly property bool chosen: entry.id === (win.preview?.id || win.look.id)
-                            objectName: "theme-"+entry.id
-                            width: (tiles.width-tiles.spacing*(tiles.columns-1))/tiles.columns
-                            height: Math.round(width*0.59)+win.fs+18
-                            Accessible.name: entry.name
-                            Accessible.role: Accessible.RadioButton
-                            Accessible.checked: chosen
-                            ToolTip.visible: hovered && themeName.truncated
-                            ToolTip.text: entry.name
-                            onClicked: {
-                                win.previewId = entry.id === win.look.id ? "" : entry.id
-                                scroll.contentY = 0
-                                if (win.previewId) banner.focusApply()
-                            }
-                            background: Item {}
-                            Rectangle {
-                                width: parent.width
-                                height: Math.round(width*0.59)
-                                color: "transparent"
-                                border.width: card.chosen || card.visualFocus ? 2 : 1
-                                border.color: card.chosen || card.visualFocus ? win.accent : card.hovered ? win.fg : "transparent"
-                                radius: win.curve
-                                DesktopTile {
-                                    anchors.fill: parent
-                                    anchors.margins: 4
-                                    scheme: card.entry
-                                }
-                            }
-                            RowLayout {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.leftMargin: 4
-                                anchors.rightMargin: 4
-                                height: win.fs+12
-                                Caption {
-                                    id: themeName
-                                    Layout.fillWidth: true
-                                    text: card.entry.name
-                                    color: card.chosen ? win.accent : win.strong
-                                    font.weight: card.chosen ? Font.DemiBold : Font.Medium
-                                    font.pixelSize: win.fs-1
-                                }
-                                Glyph { visible: card.chosen; name: "check"; side: 16; ink: win.accent }
-                            }
-                        }
-                    }
-                }
+            }
+            Caption {
+                width: parent.width
+                font.pixelSize: win.fs-2
+                color: win.soft
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                text: qsTr("Opens Omarchy tools. Installing a theme also applies it. Only install themes you trust.")
             }
         }
     }
@@ -1051,15 +1051,32 @@ ApplicationWindow {
         Overlay.modal: Rectangle { color: "#88000000" }
         background: Rectangle { color: win.bg; border.color: win.accent; border.width: 2; radius: win.curve }
     }
-    Popup {
+    Rectangle {
         id: toast
-        property string caption
-        anchors.centerIn: Overlay.overlay
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(win.width-64,490)
-        padding: 18
-        background: Rectangle { color: win.bg; border.color: theme.colors.red || win.accent; radius: win.curve }
-        contentItem: Caption { text: toast.caption; wrapMode: Text.Wrap; elide: Text.ElideNone }
-        Timer { id: hideToast; interval: 5200; onTriggered: toast.close() }
+        height: statusText.implicitHeight+28
+        visible: hideToast.running
+        z: 20
+        color: win.bg
+        radius: win.curve
+        function show(text,error) {
+            statusText.text = text
+            border.color = error ? theme.colors.red || win.accent : win.accent
+            hideToast.restart()
+        }
+        Caption {
+            id: statusText
+            width: parent.width-36
+            anchors.centerIn: parent
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+            Accessible.role: Accessible.AlertMessage
+        }
+        TapHandler { onTapped: hideToast.stop() }
+        Timer { id: hideToast; interval: 5200 }
     }
     Sheet {
         id: picker
@@ -1186,6 +1203,9 @@ ApplicationWindow {
                     spacing: win.height < 475 ? 7 : 10
                     Repeater {
                         model: [[qsTr("Search settings"),"/   Ctrl+F"],[qsTr("Switch section"),"Ctrl+↑ / ↓"],[qsTr("All themes"),"Ctrl+T"],[qsTr("Preview themes"),"Ctrl+← / →"],
+                                [qsTr("Wallpapers"),"Ctrl+B"],[qsTr("Manage appearance"),"Ctrl+M"],
+                                [qsTr("Store tabs"),"Ctrl+1 / 2 / 3"],[qsTr("Community plugins"),"Ctrl+4"],
+                                [qsTr("Search store"),"Ctrl+L"],[qsTr("Listing details"),"Ctrl+I"],
                                 [qsTr("Refresh"),"Ctrl+R"],[qsTr("Move focus"),"Tab"],[qsTr("Select"),"Space / Enter"],
                                 [qsTr("Back"),"Esc"],[qsTr("Keyboard shortcuts"),"?   F1   Ctrl+?"],[qsTr("Quit"),"Q   Ctrl+Q   Ctrl+W"]]
                         delegate: RowLayout {

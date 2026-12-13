@@ -30,9 +30,11 @@ QString pretty(QString name) {
     return words.join(' ');
 }
 
+const QStringList imageFilters{"*.webp", "*.jpg", "*.png", "*.jpeg", "*.bmp", "*.gif"};
+
 QString wallpaper(QString dir) {
     QDir bg(dir + "/backgrounds");
-    const auto files = bg.entryList({"*.webp", "*.jpg", "*.png", "*.jpeg"}, QDir::Files, QDir::Name);
+    const auto files = bg.entryList(imageFilters, QDir::Files, QDir::Name);
     if (!files.isEmpty())
         return bg.absoluteFilePath(files.first());
     return QFileInfo::exists(dir + "/preview.png") ? dir + "/preview.png" : QString();
@@ -40,9 +42,49 @@ QString wallpaper(QString dir) {
 
 QString currentWallpaper() {
     QString background = QFileInfo(currentDir() + "/background").canonicalFilePath();
-    if (!QStringList{"png","jpg","jpeg","webp"}.contains(QFileInfo(background).suffix().toLower()))
+    if (!QDir::match(imageFilters, QFileInfo(background).fileName()))
         background = wallpaper(currentDir() + "/theme");
     return background;
+}
+
+// Omarchy remembers a background per theme. The staged theme directory
+// changes contents on a switch, so resolve remembered paths in the source.
+QString themeImage(const QString &name, const QString &dir) {
+    QString remembered = readFile(currentDir()+"/../theme-backgrounds/"+name);
+    if (QFileInfo(remembered).absolutePath() == currentDir()+"/theme/backgrounds")
+        remembered = dir+"/backgrounds/"+QFileInfo(remembered).fileName();
+    if (QFileInfo(remembered).isFile() && QDir::match(imageFilters,QFileInfo(remembered).fileName()))
+        return remembered;
+    return wallpaper(dir);
+}
+
+void backgrounds(Page &p, const QString &name, const QString &fallback) {
+    const auto active = QFileInfo(currentDir()+"/background").canonicalFilePath();
+    QStringList directories{currentDir()+"/theme/backgrounds"};
+    if (!QDir(directories.first()).exists() && !fallback.isEmpty())
+        directories = QStringList{fallback+"/backgrounds"};
+    if (!name.isEmpty())
+        directories.prepend(QDir::homePath()+"/.config/omarchy/backgrounds/"+name);
+    QVariantList entries;
+    QStringList urls;
+    for (const auto &directory : directories) {
+        const auto files = QDir(directory).entryInfoList(imageFilters,QDir::Files|QDir::Readable,QDir::Name);
+        for (const auto &file : files) {
+            const auto path = file.canonicalFilePath();
+            const auto url = QUrl::fromLocalFile(path).toString();
+            if (path.isEmpty() || urls.contains(url)) continue;
+            urls << url;
+            if (active == path) p.appearance["activeBackground"] = url;
+            entries.append(QVariantMap{{"id",url},{"image",url},{"name",file.completeBaseName()}});
+        }
+    }
+    p.appearance["backgrounds"] = entries;
+    p.actions["background"] = {urls, [name](QString url) {
+        const auto path = QUrl(url).toLocalFile();
+        if (readFile(currentDir()+"/theme.name") != name || !QFileInfo(path).isFile())
+            return Result{{},tr("Wallpaper changed. Refresh and try again.")};
+        return run(oma("theme bg set") + Args{path},15000);
+    },{}};
 }
 
 void appearance(Page &p) {
@@ -65,10 +107,14 @@ void appearance(Page &p) {
             displayOrder << name;
     }
     QVariantList cards;
+    QString activeDir;
+    bool extras = false;
     for (const auto &name : displayOrder) {
         auto dir = QDir::homePath() + "/.config/omarchy/themes/" + name;
-        if (!QFileInfo(dir).isDir())
-            dir = root + "/themes/" + name;
+        const bool extra = QFileInfo(dir).isDir();
+        extras |= extra;
+        if (!extra) dir = root + "/themes/" + name;
+        if (name == current) activeDir = dir;
         const auto scheme = Theme::readThemeColors(dir + "/colors.toml");
         const auto &colors = scheme.colors;
         QVariantMap preview;
@@ -86,14 +132,35 @@ void appearance(Page &p) {
         const auto accent = colors.value("accent", foreground);
         cards.append(QVariantMap{{"name", pretty(name)}, {"id", name}, {"palette", palette},
                                  {"colors", preview}, {"light", scheme.light},
-                                 {"onAccent", Theme::textOn(accent).name()},
-                                 {"image", QUrl::fromLocalFile(wallpaper(dir)).toString()}});
+                                 {"onAccent", Theme::textOn(accent).name()}, {"extra",extra},
+                                 {"image", QUrl::fromLocalFile(themeImage(name,dir)).toString()}});
     }
     auto background = currentWallpaper();
     if (background.isEmpty() && !cards.isEmpty() && displayOrder.first()==current)
         background = QUrl(cards.first().toMap()["image"].toString()).toLocalFile();
     p.appearance = {{"name", pretty(current)}, {"id", current}, {"cards", cards},
                     {"image", QUrl::fromLocalFile(background).toString()}};
+    if (!cards.isEmpty() && displayOrder.first() == current && !background.isEmpty()) {
+        auto active = cards.first().toMap();
+        active["image"] = QUrl::fromLocalFile(background).toString();
+        cards.first() = active;
+        p.appearance["cards"] = cards;
+    }
+    p.appearance["extras"] = extras;
+    backgrounds(p,activeDir.isEmpty() ? QString() : current,activeDir);
+
+    // Delegate installation, selection and maintenance to the same interactive
+    // tools as Omarchy's menu. The UI never constructs or evaluates a command.
+    auto tool = [&](QString key, Args command) {
+        p.actions[key] = {{""}, [command](QString) { return run(command,8000,true); },{},true};
+    };
+    tool("themePicker",panel("image-picker") + Args{"{\"source\":\"themes\"}"});
+    tool("addBackground",{"omarchy-theme-bg-install"});
+    tool("installTheme",{"omarchy-launch-floating-terminal-with-presentation","omarchy-theme-install"});
+    if (extras) {
+        tool("updateThemes",{"omarchy-launch-floating-terminal-with-presentation","omarchy-theme-update"});
+        tool("removeTheme",{"omarchy-theme-remove"});
+    }
     p.actions["theme"] = {displayOrder, [](QString v) { return run(oma("theme set") + Args{v}, 120000); }, {}};
     p.actions["wallpaper"] = {{""}, [](QString) {
         return run(panel("image-picker") + Args{"{\"source\":\"backgrounds\"}"});
@@ -339,6 +406,11 @@ void power(Page &p) {
     idleControls(p);
 }
 
+void store(Page &p) {
+    p.group(tr("Store"));
+    p.info(tr("Apps, plugins and themes"),tr("Open the Store in Settings"));
+}
+
 void apps(Page &p) {
     p.group(tr("Default apps"));
     const QMap<QString,QString> commands{{"chrome","google-chrome-stable"},{"zen","zen-browser"},{"edge","microsoft-edge-stable"}};
@@ -455,7 +527,7 @@ using Builder = void (*)(Page &);
 const QList<QPair<QString,Builder>> builders{
     {"appearance",appearance},{"desktop",desktop},{"windows",windows},{"notifications",notifications},
     {"network",network},{"devices",devices},{"displays",displays},{"sound",sound},{"input",input},{"power",power},
-    {"apps",apps},{"security",security},{"region",region},{"storage",storage},{"accessibility",accessibility},{"system",systemPage},{"more",more}
+    {"store",store},{"apps",apps},{"security",security},{"region",region},{"storage",storage},{"accessibility",accessibility},{"system",systemPage},{"more",more}
 };
 }
 

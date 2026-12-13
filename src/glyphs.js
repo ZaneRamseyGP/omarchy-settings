@@ -21,6 +21,7 @@ function symbolFor(row) {
 }
 
 var paths = {
+    store: "M4 10v11h16V10M2 9l3-6h14l3 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0M7 9l2-6m3 6V3m5 6-2-6M10 21v-6h4v6",
     brand: "M1 10V1h9v3H4v6zM14 23H1V13h3v7h10zM13 1h10v22h-6v-3h3V4h-7zM7 6h11v12H7z",
     appearance: "M12 3a9 9 0 1 0 0 18c3 0 0-4 2-5s7 1 7-5a9 9 0 0 0-9-8Z M7 11v.6M10 7v.6M15 7v.6M18 11v.6",
     desktop: "M3 4h18v16H3zM3 9h18M7 16h10",

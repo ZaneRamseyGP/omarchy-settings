@@ -18,7 +18,7 @@ Result run(Args args, int timeout, bool detach) {
     if (detach)
         return QProcess::startDetached(executable, args) ? Result{} : Result{{}, tr("Could not open %1").arg(executable)};
     QProcess p;
-    if (executable == "nmcli" || executable == "bluetoothctl" || executable == "lpstat") {
+    if (executable == "pacman" || executable == "nmcli" || executable == "bluetoothctl" || executable == "lpstat") {
         auto env = QProcessEnvironment::systemEnvironment();
         env.insert("LC_ALL", "C");
         p.setProcessEnvironment(env);

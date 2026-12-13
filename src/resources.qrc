@@ -5,6 +5,8 @@
         <file>PixelIcon.qml</file>
         <file>pixels.js</file>
         <file>ThemeBanner.qml</file>
+        <file>StoreView.qml</file>
+        <file>ThemeLibrary.qml</file>
         <file>DesktopTile.qml</file>
         <file>LayoutDiagram.qml</file>
         <file>SKILL.md</file>

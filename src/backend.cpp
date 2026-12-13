@@ -21,6 +21,7 @@ void background(QObject *owner, Task task, Done done) {
 }
 
 Backend::Backend(Loader loader) : m_loader(std::move(loader)) {
+    connect(&m_store,&Store::message,this,&Backend::message);
     m_refresh.setSingleShot(true);
     m_refresh.setInterval(220);
     connect(&m_refresh, &QTimer::timeout, this, &Backend::refresh);
@@ -33,6 +34,15 @@ void Backend::watch() {
     auto base = currentDir() + "/../";
     QStringList paths{currentDir(),currentDir()+"/theme.name",shellPath(),QFileInfo(shellPath()).path(),
                       QFileInfo(shellPath()).path()+"/shell.toml",base+"indicators",base+"toggles",base+"toggles/hypr"};
+    if (m_current == "appearance") {
+        const auto config = QDir::homePath()+"/.config/omarchy/";
+        paths << config+"themes" << config+"backgrounds" << currentDir()+"/theme/backgrounds";
+        const QString id = m_page.appearance.value("id").toString();
+        if (!id.isEmpty() && !id.contains('/') && !id.startsWith('.'))
+            paths << config+"backgrounds/"+id;
+    }
+    for (const auto &path : m_files.directories())
+        if (!paths.contains(path)) m_files.removePath(path);
     for (const auto &path : paths)
         if (QFileInfo::exists(path) && !m_files.files().contains(path) && !m_files.directories().contains(path))
             m_files.addPath(path);

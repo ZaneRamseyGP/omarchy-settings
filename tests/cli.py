@@ -21,7 +21,7 @@ case "$*" in
   'theme list --folders') echo midnight ;;
   'font current') echo Mono ;;
   'font list') echo Mono; echo "Mono Two" ;;
-  'font set '*) printf '%s\\n' "$@" > "$HOME/calls" ;;
+  'theme bg set '*|'font set '*) printf '%s\\n' "$@" > "$HOME/calls" ;;
 esac
 """)
         script.chmod(0o700)
@@ -51,6 +51,22 @@ esac
         self.assertTrue(card["light"])
         self.assertEqual(card["onAccent"], "#000000")
         self.assertEqual(card["palette"], ["#ff3344"])
+
+    def test_wallpaper(self):
+        current = self.home / ".local/state/omarchy/current"
+        photos = current / "theme/backgrounds"
+        photos.mkdir(parents=True)
+        (current / "theme.name").write_text("midnight")
+        image = photos / "Blue Moon.png"
+        image.touch()
+        (photos / "video.mp4").touch()
+        (current / "background").symlink_to(image)
+        listing = self.call("show", "appearance")["appearance"]
+        self.assertEqual(len(listing["backgrounds"]), 1)
+        self.assertEqual(listing["activeBackground"], listing["backgrounds"][0]["id"])
+        self.call("set","appearance","background","file:///tmp/no.png",success=False)
+        self.call("set","appearance","background",listing["activeBackground"])
+        self.assertEqual((self.home / "calls").read_text().splitlines(), ["theme","bg","set",str(image)])
 
     def test_set(self):
         for value in ["Not installed", "Mono; reboot", "--help"]:

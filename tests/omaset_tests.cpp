@@ -2,6 +2,9 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QJsonArray>
+#include <QScopeGuard>
+#include <QStandardPaths>
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -430,11 +433,160 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
+    void catalogTrustBoundaries() {
+        const QString card = "<a href=\"https://github.com/painter/omarchy-ocean-theme\" class=\"link\"><img src=\"/assets/themes/ocean.webp\"/><span>Ocean</span></a>";
+        auto themes = Catalog::themes(card+card);
+        QCOMPARE(themes.size(),1);
+        QCOMPARE(themes.first()["id"].toString(),"ocean");
+        QCOMPARE(themes.first()["image"].toString(),"https://omarchy.org/assets/themes/ocean.webp");
+        for (const auto &invalid : {"../other","ocean;bad","omarchy-..-theme","--option","-x","omarchy-.local-theme"})
+            QVERIFY(Catalog::themes(QString(card).replace("omarchy-ocean-theme",invalid)).isEmpty());
+        QVERIFY(Catalog::themes(QString(card).replace("github.com","github.com.evil.test")).isEmpty());
+        QVERIFY(Catalog::themes(QString(card).replace("/assets/themes/","https://example.com/")).isEmpty());
+
+        const QString sha(40,'a');
+        QJsonObject record{{"id","weather.blue"},{"name","Weather"},{"repo","https://github.com/dev/weather"},
+            {"repositoryLayout","root-plugin"},{"manifestPath","manifest.json"},{"sourceType","community"},
+            {"installAvailable",true},{"installCommand","ignored"},{"upstreamCheckStatus","passed"},
+            {"verificationStatus","verified"},{"verificationSnapshotStatus","verified"},
+            {"verificationCoverage","snapshot-verified"},{"verificationCommit",sha},
+            {"listingValidatedCommit",sha},{"upstreamObservedCommit",sha},{"previewThumbnail","file:///etc/passwd"}};
+        auto parse = [&] {
+            return Catalog::plugins(QJsonDocument(QJsonObject{{"mode","production"},{"stateSchemaVersion",2},
+                {"plugins",QJsonArray{record,record}}}).toJson());
+        };
+        const auto plugins = parse();
+        QCOMPARE(plugins.size(),1);
+        QCOMPARE(plugins.first()["sha"].toString(),sha);
+        QVERIFY(plugins.first()["image"].toString().isEmpty());
+        QVERIFY(!plugins.first().contains("installCommand"));
+        record["upstreamObservedCommit"] = QString(40,'b');
+        QVERIFY(parse().first()["sha"].toString().isEmpty());
+        record["installAvailable"] = false;
+        QVERIFY(parse().isEmpty());
+        record["installAvailable"] = true;
+        record["repo"] = "https://github.com/dev/weather?other";
+        QVERIFY(parse().isEmpty());
+        QVERIFY(Catalog::plugins("not json").isEmpty());
+    }
+
+    void storeWorkflow() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QMap<QByteArray,QByteArray> saved;
+        for (const char *key : {"HOME","PATH","XDG_CACHE_HOME","OMARCHY_PATH"}) {
+            saved[key] = qgetenv(key);
+            qputenv(key,dir.path().toUtf8());
+        }
+        auto restore = qScopeGuard([&] {
+            for (auto it=saved.cbegin(); it!=saved.cend(); ++it) {
+                if (it.value().isNull()) qunsetenv(it.key()); else qputenv(it.key(),it.value());
+            }
+        });
+        QCOMPARE(QDir::homePath(),dir.path());
+        QVERIFY(QStandardPaths::writableLocation(QStandardPaths::CacheLocation).startsWith(dir.path()+"/"));
+        auto mock = [&](QString name,QByteArray script) {
+            auto file = dir.filePath(name);
+            QVERIFY(write(file,"#!/bin/sh\n"+script));
+            QVERIFY(QFile::setPermissions(file,QFile::ReadOwner|QFile::ExeOwner|QFile::WriteOwner));
+        };
+        mock("pacman","case \"$1\" in\n"
+            "            -Sl) printf 'extra firefox 1\\nomarchy folio 2\\ncustom chromium 1\\n' ;;\n"
+            "            -Q) echo 'folio 2' ;;\n"
+            "            -Si) printf 'Name : firefox\\nDescription : Browse the web\\nName : folio\\nDescription : Files\\n' ;;\n"
+            "        esac");
+        mock("xdg-terminal-exec","printf '%s\\n' \"$@\" > \"$HOME/args\"");
+        mock("omarchy-plugin-catalog","echo '[]'");
+        mock("curl","case \"$*\" in\n"
+            "        *plugins.omarchy.org*) echo '{\"mode\":\"production\",\"stateSchemaVersion\":2,\"plugins\":[{\"id\":\"fox.cloud\",\"repo\":\"https://github.com/fox/cloud\",\"sourceType\":\"community\",\"manifestPath\":\"manifest.json\",\"repositoryLayout\":\"root-plugin\",\"installAvailable\":true,\"installCommand\":\"ignored\",\"upstreamCheckStatus\":\"passed\",\"name\":\"Cloud\"}]}' ;;\n"
+            "        *) echo '<a href=\"https://github.com/art/omarchy-ocean-theme\"><img src=\"/assets/themes/ocean.webp\"/><span>Ocean</span></a>' ;;\n"
+            "        esac");
+        mock("git","for path do :; done\n"
+            "            /usr/bin/mkdir -p \"$path\"\n"
+            "            echo 'example' > \"$path/colors.toml\"");
+        Backend backend([](QString) {return Page{};});
+        auto &store = *backend.store();
+        QSignalSpy messages(&store,&Store::message);
+        store.load("apps");
+        QTRY_VERIFY(!store.busy());
+        QCOMPARE(store.search("","all","",1)["total"].toInt(),2);
+        QCOMPARE(store.search("","installed","",10)["total"].toInt(),1);
+        QCOMPARE(store.search("WEB","arch","",10)["total"].toInt(),1);
+        const QString args = dir.filePath("args");
+        store.activate("custom/chromium",false,"");
+        store.activate("folio",false,"");
+        QVERIFY(!QFileInfo::exists(args));
+        store.activate("firefox",false,"");
+        QTRY_COMPARE(readFile(args),"--app-id=org.omarchy.terminal\n--\nsudo\npacman\n-S\n--needed\nextra/firefox");
+        store.activate("folio",true,"");
+        QTRY_VERIFY(readFile(args).endsWith("pacman\n-R\nfolio"));
+        store.load("community");
+        QTRY_VERIFY(!store.busy());
+        QCOMPARE(store.search("","reviewed","",10)["total"].toInt(),0);
+        QCOMPARE(store.search("","other","",10)["total"].toInt(),1);
+        store.activate("fox.cloud",false,"");
+        QTRY_VERIFY(readFile(args).endsWith("omarchy-plugin-add\nhttps://github.com/fox/cloud"));
+        store.load("themes");
+        QTRY_VERIFY(!store.busy());
+        QCOMPARE(store.search("","all","",10)["total"].toInt(),1);
+        mock("curl","exit 1");
+        store.load("themes",true);
+        QTRY_VERIFY(!store.busy());
+        QVERIFY(!store.notice().isEmpty());
+        const QString repo = "https://github.com/art/omarchy-ocean-theme";
+        const auto colors = dir.filePath(".config/omarchy/themes/ocean/colors.toml");
+        QSignalSpy added(&store,&Store::themeAdded);
+        store.activate(repo,false,"");
+        QTRY_VERIFY(!store.busy());
+        QCOMPARE(added.count(),1);
+        QCOMPARE(added.first().first().toString(),"ocean");
+        QCOMPARE(readFile(colors),"example");
+        QCOMPARE(store.search("","installed","",10)["total"].toInt(),1);
+        QVERIFY(write(colors,"keep me"));
+        store.activate(repo,false,"");
+        QVERIFY(messages.last().at(1).toBool());
+        QCOMPARE(readFile(colors),"keep me");
+
+        // The real window must filter using the focused field and leave
+        // installation to an explicit action inside the details dialog.
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator",&translator);
+        engine.rootContext()->setContextProperty("theme",&theme);
+        engine.rootContext()->setContextProperty("backend",&backend);
+        backend.select("store");
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *root = window->contentItem();
+        QTRY_VERIFY(item(root,"storeGrid"));
+        QTRY_COMPARE(item(root,"storeGrid")->property("count").toInt(),2);
+        QTest::keyClick(window,Qt::Key_L,Qt::ControlModifier);
+        for (char c : QByteArray("firefox")) QTest::keyClick(window,c);
+        QTRY_COMPARE(item(root,"storeGrid")->property("count").toInt(),1);
+        QTest::keyClick(window,Qt::Key_Return);
+        QTRY_VERIFY(window->property("modalOpen").toBool());
+        QVERIFY(readFile(args).contains("omarchy-plugin-add"));
+        QTRY_VERIFY(item(root,"storeAction"));
+        auto *button = item(root,"storeAction");
+        QCOMPARE(button->property("text").toString(),"Install");
+        QVERIFY(QMetaObject::invokeMethod(button,"click"));
+        QTRY_VERIFY(readFile(args).endsWith("extra/firefox"));
+        QTRY_VERIFY(!window->property("modalOpen").toBool());
+        QTest::keyClick(window,Qt::Key_2,Qt::ControlModifier);
+        QTRY_VERIFY(!store.busy());
+        QCOMPARE(item(root,"storeGrid")->property("count").toInt(),0);
+    }
+
     void themeAndLayoutPreviews() {
         QTemporaryDir dir;
         Translator translator(dir.filePath("language"));
         Theme theme(dir.path());
-        std::atomic<int> themeChanges{0}, layouts{0}, edges{0}, corners{0};
+        std::atomic<int> backgrounds{0}, themeChanges{0}, layouts{0}, edges{0}, corners{0};
         Backend backend([&](QString name) {
             Page page;
             if (name == "appearance") {
@@ -445,6 +597,8 @@ private slots:
                                              {"palette",QStringList{"#123456","#777777"}},{"light",true},{"onAccent","#ffffff"}});
                 }
                 page.appearance = {{"name","first"},{"id","first"},{"cards",cards}};
+                page.appearance["backgrounds"] = QVariantList{QVariantMap{{"name","Moon"},{"id","moon"},{"image",""}}};
+                page.actions["background"] = {{"moon"},[&](QString) { ++backgrounds; return Result{}; },{}};
                 page.actions["theme"] = {{"second"},[&](QString) { ++themeChanges; return Result{}; },{}};
             } else if (name == "windows") {
                 page.group("Window manager");
@@ -525,6 +679,19 @@ private slots:
         click("applyTheme");
         QTRY_COMPARE(themeChanges.load(),1);
         QTRY_VERIFY(!backend.busy() && !backend.loading());
+        click("wallpapersTab");
+        QTRY_VERIFY(item(root,"background-moon"));
+        click("background-moon");
+        QCOMPARE(backgrounds.load(),0);
+        click("applyTheme");
+        QTRY_COMPARE(backgrounds.load(),1);
+        QTRY_VERIFY(!backend.busy() && !backend.loading());
+        click("themesTab");
+        click("librarySearch");
+        for (char c : QByteArray("six")) QTest::keyClick(window,c);
+        QTRY_COMPARE(item(root,"themeGrid")->property("count").toInt(),1);
+        QTest::keyClick(window,Qt::Key_Return);
+        QCOMPARE(window->property("previewId").toString(),"sixth");
         click("nav-windows");
         QTRY_VERIFY(item(root,"layout-floating"));
         QCOMPARE(window->color(),theme.background());

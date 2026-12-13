@@ -5,10 +5,11 @@ import QtQuick
 Item {
     id: tile
     required property var scheme
+    required property bool showWindows
     readonly property color paper: scheme.colors?.background || theme.background
     readonly property color ink: scheme.colors?.foreground || theme.foreground
     readonly property color accent: scheme.colors?.accent || ink
-    readonly property var tones: scheme.palette.length ? scheme.palette : [accent]
+    readonly property var tones: scheme.palette?.length ? scheme.palette : [accent]
     readonly property real unit: width / 160
 
     Rectangle { anchors.fill: parent; color: tile.paper }
@@ -25,8 +26,24 @@ Item {
         color: Qt.alpha(tile.paper,0.09)
     }
 
+    Row {
+        visible: !tile.showWindows && !!tile.scheme.palette?.length
+        anchors.bottom: parent.bottom
+        width: parent.width
+        Repeater {
+            model: tile.tones
+            delegate: Rectangle {
+                required property color modelData
+                width: tile.width/tile.tones.length
+                height: 6
+                color: modelData
+            }
+        }
+    }
+
     // All previews use the same physical window layout, even in RTL locales.
     Item {
+        visible: tile.showWindows
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: true
         anchors.centerIn: parent

@@ -2,11 +2,11 @@
 
 # Omarchy Settings
 
-A community-built settings app for [Omarchy](https://omarchy.org/). Find desktop, hardware, and system controls in 17 searchable sections. Preview themes, compare window layouts, and adjust everyday settings in one native Qt Quick window.
+A community-built settings app for [Omarchy](https://omarchy.org/). Find desktop, hardware, and system controls in 18 searchable sections. Preview themes, compare window layouts, and adjust everyday settings in one native Qt Quick window.
 
 This is an independent project. It was tested on Omarchy 4.6.1 with Hyprland. Hardware support and available controls depend on your session. The interface includes English, Danish, and Arabic.
 
-[Install](#install) · [First steps](#first-steps) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
+[Install](#install) · [First steps](#first-steps) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
 
 ## Install
 
@@ -15,7 +15,7 @@ Start in a terminal inside an up-to-date Omarchy session. Use your regular accou
 **1. Install build dependencies** if you don't already have them.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-wayland python
+sudo pacman -S --needed git curl xdg-terminal-exec base-devel cmake qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-wayland python
 ```
 
 **2. Download and build the app.** The executable is called `omaset`.
@@ -44,17 +44,30 @@ Press **Super + Space** and search for **Omarchy Settings**, or run `~/.local/bi
 
 Press **/** and type a term like `volume` or `touchpad`. Use the arrow keys to select a result and press **Enter**. An arrow pointing up and right opens a separate tool.
 
-In **Appearance**, select a miniature desktop or press **Ctrl+←** or **Ctrl+→** to preview a theme. Only the Settings window changes while you browse. Choose **Apply theme** to switch the desktop, or press **Esc** to cancel. **View all** opens the full gallery.
+In **Appearance**, select a miniature desktop or press **Ctrl+←** or **Ctrl+→** to preview a theme. Only the Settings window changes while you browse. Choose **Apply theme** to switch the desktop, or press **Esc** to cancel. **View all** opens the searchable gallery. Filter by dark, light or custom themes. Switch to **Wallpapers** to preview still images for the active theme. Use **Manage** for the native video picker, personal wallpaper folder, theme updates and removal. Installing from a URL through Omarchy’s native installer also applies the theme.
 
 In **Windows**, hover over a corner or opacity option or focus it with **Tab**. The three miniature workspaces show the effect over your wallpaper. Click or press **Enter** to apply it. Narrow windows use dropdowns to save space.
 
 [See the workspace layout controls in a light theme](docs/windows.png)
 
+## Store
+
+Open **Store** from the sidebar or run `omaset open store`. Choose a tab, select a source and search by name. Open a card to review the details before installing. Press **Ctrl+R** to refresh the current list.
+
+![Apps in the Store](docs/store.png)
+
+- **Apps** shows a selection of 46 desktop apps when available in your local pacman databases. Filter by category, repository or installation status. The Omarchy and Arch Linux labels identify the package source. Packages can come from other publishers. Install and Remove open an interactive pacman transaction in your terminal. Check the dependency changes before confirming. Use **About & updates** for system updates.
+- **Plugins** opens with built-in plugins from the local Omarchy installation. **Installed** also shows local plugins. Use **Manage** to configure plugins through Omarchy. User plugins with their own manifest folder have **Update** and **Remove** actions with terminal confirmation.
+- **Verified snapshot** and **Unverified** browse community listings from the [Omarchy plugin directory](https://plugins.omarchy.org/). Only directly installable GitHub repositories with a passing upstream check are included. A verified snapshot means the directory’s verified revision matched its last observed and listed commit. Review the linked snapshot and current source. **Omarchy fetches the latest code, which may differ. Plugins can run with your account’s permissions.** Confirm the download and decide whether to enable it in Omarchy’s terminal prompts.
+- **Themes** loads the [community theme gallery](https://omarchy.org/themes/). You can also reach it from **Appearance → Get themes**. Review the repository and choose **Add theme**. Settings checks out a new theme under `~/.config/omarchy/themes`, skips existing names and rejects missing `colors.toml` files and symbolic links. Stay in the gallery to go straight to the local preview. Only **Apply theme** changes the desktop.
+
+Opening a community section fetches its directory and visible thumbnails. The directory cache lasts an hour and can be used offline if a refresh fails. Thumbnails need a connection. Settings ignores commands embedded in remote listings. Source labels and snapshot checks cannot guarantee the safety of third-party software.
+
 ## What you can change
 
 | Section | In this window | Opens an existing tool |
 | --- | --- | --- |
-| Appearance | Installed themes, monospace font, text size, icon pack | Wallpaper picker |
+| Appearance | Theme and wallpaper previews, monospace font, text size, icon pack | Native theme and background tools |
 | Bar & dock | Bar visibility, edges, backgrounds, clock format, dock behavior | Plugins |
 | Windows | Layout, gaps, opacity, corners, animations | Hyprland appearance file |
 | Notifications | Do not disturb | History and reminders |
@@ -64,6 +77,7 @@ In **Windows**, hover over a corner or opacity option or focus it with **Tab**. 
 | Sound | Default devices, levels, mute | App mixer and routing |
 | Keyboard & mouse | Key repeat, sensitivity, touchpad options and device switches | Layouts, shortcuts, input methods and custom rules |
 | Power & battery | Power profile, stay awake, lock and screensaver timing | Power panel |
+| Store | Apps, plugins and community theme galleries | Package transactions and plugin management |
 | Applications | Installed browsers, terminals, editors | Install, remove, other defaults and startup file |
 | Privacy & security | Current account and camera tuning availability | Password, lock, authentication, tuned camera |
 | Time & language | Current locale, time zone and network time status | Language, formats, time zone and clock |
@@ -82,7 +96,11 @@ Most controls apply immediately. The app asks for confirmation before disruptive
 | --- | --- |
 | / or Ctrl+F | Search |
 | Ctrl+Up / Ctrl+Down | Previous or next category |
-| Ctrl+Left / Ctrl+Right | Preview adjacent themes in Appearance |
+| Ctrl+Left / Ctrl+Right | Preview adjacent themes or wallpapers |
+| Ctrl+B / Ctrl+M | Switch to wallpapers or manage appearance |
+| Ctrl+1 / Ctrl+2 / Ctrl+3 | Browse apps, built-in plugins or themes in Store |
+| Ctrl+4 | Browse community plugins with verified snapshots in Store |
+| Ctrl+L / Ctrl+I | Focus Store search or open listing details |
 | Ctrl+T | Expand or collapse themes in Appearance |
 | Ctrl+R | Refresh current section |
 | Tab / Shift+Tab | Move focus |
@@ -124,6 +142,7 @@ After installation, use these commands to list sections, read current settings, 
 omaset list --json
 omaset show windows --json
 omaset open sound
+omaset open store
 ```
 
 To apply a change, use `omaset set PAGE KEY VALUE --json` with an ID and value from the current page. For example, `omaset set windows corners rounded --json` changes the window corners. Use on or off for toggles and integer percentages for sliders. Use the theme card ID with the key `theme`. The CLI requires `--confirm` for disruptive changes and rejects external panel actions. It runs without a display, though session-dependent queries and changes still need their services. The optional `omaset skill install` writes a CLI guide under `~/.agents/skills/omaset`.
