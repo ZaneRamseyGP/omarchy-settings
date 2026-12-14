@@ -21,7 +21,7 @@ Item {
     readonly property color dye: style.dye ? app.unpack(style.dye) : app.tints[style.tint]
     readonly property color pool: liquid && dye.a ? Qt.tint(base,Qt.alpha(dye,style.mix*.01)) : base
     readonly property color shade: Qt.tint(pool,Qt.alpha(app.strong,0.018+0.054*hoverAmount+0.036*pressAmount))
-    readonly property real coverage: liquid ? Math.max(0.20,Math.min(0.98,0.76-depth*0.20+(50-style.transparency)*0.007)) : 0.88
+    readonly property real coverage: liquid ? Math.max(0.20,Math.min(0.98,0.76-depth*0.20+(50-style.transparency)*0.007)) : 1
     property real hoverAmount: highlighted ? 1 : 0
     property real pressAmount: pressed ? 1 : 0
     Behavior on hoverAmount { enabled: pane.app.moving; NumberAnimation { duration: 125; easing.type: Easing.OutCubic } }
@@ -84,7 +84,8 @@ Item {
         anchors.fill: parent
         visible: !pane.accelerated
         radius: pane.radius
-        color: Qt.alpha(pane.shade,pane.dialog ? Math.max(.75,pane.coverage) : pane.coverage)
+        color: pane.liquid ? Qt.alpha(pane.shade,pane.dialog ? Math.max(.75,pane.coverage) : pane.coverage)
+              : Qt.tint(pane.app.card,Qt.alpha(pane.app.strong,pane.hoverAmount*.05+pane.pressAmount*.04))
         border.color: pane.app.edge
         Rectangle {
             visible: pane.liquid

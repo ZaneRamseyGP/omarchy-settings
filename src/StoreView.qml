@@ -459,7 +459,7 @@ Item {
                 y: 10
                 width: card.width-20
                 height: Math.max(0,grid.imageHeight-8)
-                radius: store.app.curve-10
+                radius: store.app.innerCurve
                 color: store.app.surface
             }
             StoreArt {

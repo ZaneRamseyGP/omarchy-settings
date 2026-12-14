@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
@@ -24,10 +25,30 @@ ApplicationWindow {
     Material.background: bg
     Material.foreground: fg
 
+    // Layout belongs to this app. Never write it to the shared Control Center
+    // recipe or change the desktop motion profile when switching layouts.
+    Settings {
+        id: preferences
+        location: StandardPaths.writableLocation(StandardPaths.GenericStateLocation)+"/omaset/interface.ini"
+        property string layoutName: "everyday"
+        property bool glassPanels: false
+    }
+    readonly property var styles: [
+        ["everyday",qsTr("Everyday")], ["editorial",qsTr("Editorial")],
+        ["urban",qsTr("Urban")], ["victorian",qsTr("Victorian")]
+    ]
+    readonly property int styleIndex: Math.max(0,styles.findIndex(s => s[0]===preferences.layoutName))
+    readonly property bool everyday: styleIndex===0
+    readonly property bool editorial: styleIndex===1
+    readonly property bool urban: styleIndex===2
+    readonly property bool classic: styleIndex===3
+    function setStyle(index) { preferences.layoutName=styles[index][0] }
+    function setPanels(value) { preferences.glassPanels=value }
+
     readonly property bool rtl: translator.rightToLeft
     readonly property int fs: backend.textSize + 2
     readonly property bool compact: width < 765 + (fs-14)*16
-    readonly property int rail: Math.min(width*0.72, Math.max(264, fs*18.4))
+    readonly property int rail: Math.min(width*0.72, Math.max(urban ? 236 : editorial ? 266 : 250, fs*(urban ? 16.7 : 17.4)))
     // A preview is entirely local to this window. Only Apply changes the desktop.
     property string previewId: ""
     property string addedTheme: ""
@@ -46,25 +67,29 @@ ApplicationWindow {
     readonly property color fg: Qt.tint(colors.foreground || theme.foreground,Qt.alpha(fill,0.66))
     function unpack(code) { return "#"+(code-1).toString(16).padStart(6,"0") }
     readonly property bool customAccent: liquid && !!glass.accent
-    readonly property color accent: customAccent ? unpack(glass.accent) : colors.accent || fg
-    readonly property color accentInk: customAccent ? (accent.r*.299+accent.g*.587+accent.b*.114>.55 ? "#101014" : "#ffffff") : hasPreviewColors ? preview.onAccent : theme.accentForeground
+    readonly property color brass: light ? "#81531f" : "#eac589"
+    readonly property color accent: customAccent ? unpack(glass.accent) : classic ? brass : colors.accent || fg
+    readonly property color accentInk: customAccent || classic ? (accent.r*.299+accent.g*.587+accent.b*.114>.55 ? "#101014" : "#ffffff") : hasPreviewColors ? preview.onAccent : theme.accentForeground
     readonly property color strong: light ? "#242426" : "#f4f4f5"
     readonly property color surface: colors.dark_background || Qt.tint(bg,Qt.alpha(fg,0.07))
     readonly property color soft: light ? "#55555a" : "#c0c0c4"
     readonly property color panel: Qt.alpha(Qt.tint(bg, Qt.alpha(contrast,0.53)),0.68)
-    readonly property color edge: Qt.alpha(strong,0.14)
+    readonly property color edge: classic ? Qt.alpha(brass,0.31) : Qt.alpha(strong,urban ? 0.18 : 0.105)
+    readonly property color card: Qt.tint(bg,Qt.alpha(light ? "#ffffff" : strong,light ? 0.58 : urban ? 0.035 : 0.052))
     readonly property color hover: Qt.tint(bg, Qt.alpha(fg,0.10))
     readonly property color selected: Qt.tint(bg, Qt.alpha(accent,0.14))
-    readonly property string uiFont: "sans-serif"
+    readonly property string uiFont: urban ? faces[2] : faces[0]
     readonly property var faces: ["sans-serif","Liberation Serif","Adwaita Mono","Noto Serif"]
-    readonly property string displayFont: liquid ? faces[glass.typeface] : uiFont
+    readonly property string displayFont: editorial ? faces[1] : classic ? faces[3] : everyday && liquid ? faces[glass.typeface] : uiFont
     readonly property var tints: ["transparent","#72a5ff","#aa83ff","#ed79ac","#ea9260","#dbbd53","#48be99"]
     readonly property var glass: glassSheet.visible ? editor.draft : backend.glass
-    readonly property int curve: liquid ? Math.round(11+glass.roundness*0.14) : 18
-    readonly property real panelRadius: liquid ? 12+glass.roundness*0.42 : 33
+    readonly property int curve: urban ? 3 : editorial ? 6 : classic ? 18 : liquid ? Math.round(11+glass.roundness*0.14) : 13
+    readonly property int innerCurve: Math.max(2,curve-7)
+    readonly property real panelRadius: liquid && everyday ? 12+glass.roundness*0.42 : curve
     readonly property url wallSource: candidate?.image || backend.wallpaper || fallbackLandscape.source
-    readonly property bool liquid: backend.motionProfile === "liquid"
-    readonly property bool moving: !theme.reduceMotion && (liquid || backend.motionProfile === "drift")
+    readonly property bool panelsEnabled: preferences.glassPanels
+    readonly property bool liquid: glassSheet.visible ? editor.previewGlass : panelsEnabled
+    readonly property bool moving: !theme.reduceMotion && ["liquid","drift"].includes(backend.motionProfile)
     readonly property bool shaders: root.GraphicsInfo.api === GraphicsInfo.OpenGL || root.GraphicsInfo.api === GraphicsInfo.Vulkan
     readonly property alias paper: wallpaperTexture
     function paperCrop(w,h) {
@@ -145,16 +170,22 @@ ApplicationWindow {
                 add({page,hint,title:qsTr("Wallpapers"),target:"wallpapersTab"})
                 add({page,hint,title:qsTr("Manage appearance"),target:"manageAppearance"},
                     tools.actions.map(a => a[2]).join(" "))
+                add({page,hint,title:qsTr("Interface style"),target:"interfaceStyle"},"layout")
+                if (query) {
+                    for (const style of styles)
+                        add({page,hint:qsTr("Interface style"),title:style[1],target:"style-"+style[0]},style[0])
+                }
+                add({page,hint,title:qsTr("Glass panels"),target:"glassPanels"})
                 add({page,hint,title:qsTr("Glass style"),glass:true},editor.presets.map(p => p[0]).join(" "))
                 if (query) {
-                    editor.looks.forEach((look,i) => add({page,hint:qsTr("Looks"),title:look[0],glass:true,target:"look-"+i}))
+                    editor.looks.forEach((look,i) => add({page,hint:qsTr("Glass finishes"),title:look[0],glass:true,target:"look-"+i}))
                     for (const pair of [["dye",qsTr("Surface")],["accent",qsTr("Accent")],["gleam",qsTr("Rim light")]])
                         add({page,hint:qsTr("Color"),title:pair[1],glass:true,target:"color-"+pair[0]})
                 }
                 for (let i=0;i<editor.keys.length;i++)
                     add({page,hint:qsTr("Glass style"),title:editor.names[i],glass:true,target:"glass-"+editor.keys[i]})
                 add({page,hint:qsTr("Glass style"),title:qsTr("Tint"),glass:true,target:"glass-tint-"+glass.tint})
-                if (backend.glassLinked && liquid)
+                if (backend.glassLinked && backend.motionProfile==="liquid")
                     add({page,hint:qsTr("Glass style"),title:qsTr("Match desktop blur and reload Hyprland on apply"),glass:true,target:"glass-desktop"})
             }
             if (page==="windows")
@@ -393,9 +424,11 @@ ApplicationWindow {
         Caption {
             id: label
             font.family: win.displayFont
-            anchors.left: parent.left
+            x: win.classic ? Math.round((parent.width-width)/2) : win.rtl ? parent.width-width : 0
             width: Math.min(implicitWidth,parent.width)
-            font.pixelSize: win.fs+4
+            font.pixelSize: win.fs+(win.editorial ? 9 : win.urban ? 1 : 4)
+            font.capitalization: win.urban ? Font.AllUppercase : Font.MixedCase
+            font.letterSpacing: win.urban ? 1 : 0
             font.weight: Font.Bold
             color: win.strong
             ToolTip.visible: truncated && pointer.hovered
@@ -403,9 +436,16 @@ ApplicationWindow {
             HoverHandler { id: pointer }
         }
         Rectangle {
-            anchors.left: label.right
-            anchors.leftMargin: 13
-            anchors.right: parent.right
+            visible: win.classic || win.rtl
+            width: Math.max(0,label.x-13)
+            anchors.verticalCenter: parent.verticalCenter
+            height: 1
+            color: win.edge
+        }
+        Rectangle {
+            visible: win.classic || !win.rtl
+            x: label.x+label.width+13
+            width: Math.max(0,parent.width-x)
             anchors.verticalCenter: parent.verticalCenter
             height: 1
             color: win.edge
@@ -471,7 +511,7 @@ ApplicationWindow {
             sourceSize.width: 1440
             source: win.shaders && (win.liquid || glassSheet.visible) ? win.wallSource : ""
         }
-        GlassBackdrop { anchors.fill: parent; app: win }
+        GlassBackdrop { anchors.fill: parent; app: win; visible: win.liquid }
 
         Rectangle {
             z: 2
@@ -487,7 +527,8 @@ ApplicationWindow {
             width: win.rail
             height: parent.height
             visible: !win.inStore && (!win.compact || win.drawer)
-            color: win.compact ? win.surface : Qt.alpha(win.surface,0.73)
+            color: win.liquid && !win.compact ? Qt.alpha(win.surface,0.78) :
+                   win.editorial ? win.bg : win.classic ? Qt.tint(win.bg,Qt.alpha(win.brass,0.052)) : win.card
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.edge }
             RowLayout {
                 anchors.left: parent.left
@@ -599,7 +640,7 @@ ApplicationWindow {
                     id: selection
                     objectName: "navigationGlass"
                     app: win
-                    visible: win.liquid && !win.searching && !win.inStore && !!row
+                    visible: win.liquid && win.everyday && !win.searching && !win.inStore && !!row
                     readonly property Item row: sectionRepeater.count > win.selectedIndex ? sectionRepeater.itemAt(win.selectedIndex) : null
                     readonly property real destination: row ? row.y + row.height - height : 0
                     property real centerY: destination
@@ -628,7 +669,7 @@ ApplicationWindow {
                 }
                 Column {
                     id: nav
-                    readonly property int rowHeight: Math.max(win.fs+16,Math.min(38,Math.floor((navScroll.height-91)/(win.sections.length-1))))
+                    readonly property int rowHeight: Math.max(win.fs+16,Math.min(win.urban ? 33 : 39,Math.floor((navScroll.height-91)/(win.sections.length-1))))
                     width: parent.width-26
                     anchors.horizontalCenter: parent.horizontalCenter
                     Repeater {
@@ -649,6 +690,8 @@ ApplicationWindow {
                                     Layout.topMargin: 6
                                     color: win.soft
                                     text: section.modelData[3] || ""
+                                    font.capitalization: win.urban ? Font.AllUppercase : Font.MixedCase
+                                    font.letterSpacing: win.urban ? 1.2 : 0
                                     font.family: win.uiFont
                                     font.pixelSize: Math.max(10,win.fs-3)
                                     font.weight: Font.DemiBold
@@ -669,11 +712,16 @@ ApplicationWindow {
                                 Accessible.name: section.modelData[1]
                                 onClicked: win.go(section.modelData[0])
                                 background: Rectangle {
-                                    radius: win.curve
-                                    color: section.selected ? Qt.alpha(win.strong,win.liquid ? 0 : 0.14)
+                                    radius: win.editorial ? 0 : Math.min(win.curve,14)
+                                    color: section.selected ? (win.urban ? win.accent : win.editorial || (win.liquid && win.everyday) ? "transparent" : Qt.alpha(win.accent,0.14))
                                           : Qt.alpha(win.strong,navHit.down ? .14 : navHit.hovered || navHit.visualFocus ? .075 : 0)
                                     Behavior on color { enabled: win.moving; ColorAnimation { duration: 95 } }
-                                    border.color: navHit.visualFocus ? win.strong : "transparent"
+                                    border.color: navHit.visualFocus ? win.strong : section.selected && win.classic ? win.edge : "transparent"
+                                    Rectangle {
+                                        visible: win.editorial && section.selected
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 3; height: parent.height-9; color: win.accent
+                                    }
                                 }
                                 function reveal() {
                                     if (section.selected || visualFocus) {
@@ -689,14 +737,20 @@ ApplicationWindow {
                                     anchors.fill: parent
                                     anchors.leftMargin: 13
                                     anchors.rightMargin: 6
-                                    spacing: 13
-                                    Glyph { name: section.modelData[0]; ink: section.selected ? win.strong : win.fg; side: 18 }
+                                    spacing: win.urban ? 9 : 13
+                                    Glyph {
+                                        visible: !win.editorial
+                                        name: section.modelData[0]
+                                        ink: section.selected ? (win.urban ? win.accentInk : win.accent) : win.fg
+                                        side: win.urban ? 16 : 18
+                                    }
                                     Caption {
                                         Layout.fillWidth: true
                                         text: section.modelData[1]
-                                        font.pixelSize: win.fs
+                                        font.family: win.classic ? win.displayFont : win.uiFont
+                                        font.pixelSize: win.fs+(win.editorial ? 1 : win.urban ? -1 : 0)
                                         font.weight: section.selected ? Font.Bold : Font.Normal
-                                        color: section.selected ? win.strong : win.fg
+                                        color: section.selected && win.urban ? win.accentInk : section.selected ? win.strong : win.fg
                                         ToolTip.visible: truncated && navHit.hovered
                                         ToolTip.text: text
                                     }
@@ -712,18 +766,19 @@ ApplicationWindow {
             id: content
             anchors.fill: parent
             anchors.leftMargin: win.compact || win.inStore ? 0 : win.rail
-            readonly property real pad: Math.max(win.compact ? 20 : 40,(width-950)/2)
+            readonly property real pad: Math.round(Math.max(win.compact ? 20 : win.urban ? 26 : 40,(width-(win.editorial ? 830 : win.urban ? 1060 : 950))/2))
             RowLayout {
                 id: topLine
                 visible: !win.inStore && (!win.compact || !win.smallSearch)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.margins: content.pad
-                height: win.compact ? 78 : 100
+                height: win.urban ? 70 : win.compact ? 78 : win.editorial ? 108 : 92
                 spacing: 8
                 Tool { visible: win.compact; symbol: "menu"; description: qsTr("Settings"); onClicked: win.drawer=true }
                 Badge {
                     objectName: "pageIcon"
+                    visible: win.classic || win.liquid && win.everyday
                     name: win.searching ? "search" : backend.current
                     side: topLine.width < 550 ? 36 : 46
                     Layout.rightMargin: 9
@@ -731,9 +786,10 @@ ApplicationWindow {
                 Caption {
                     Layout.fillWidth: true
                     font.family: win.displayFont
-                    font.pixelSize: win.fs+(win.compact ? 9 : 13)
+                    font.pixelSize: win.fs+(win.compact ? 9 : win.editorial ? 26 : win.urban ? 10 : 15)
+                    font.capitalization: win.urban ? Font.AllUppercase : Font.MixedCase
                     font.weight: Font.Bold
-                    font.letterSpacing: -0.5
+                    font.letterSpacing: win.urban ? 1.5 : -0.5
                     minimumPixelSize: win.fs
                     fontSizeMode: Text.HorizontalFit
                     text: !win.searching ? win.sections[win.selectedIndex][1] : win.query ? qsTr("Search results") : qsTr("All settings")
@@ -815,19 +871,19 @@ ApplicationWindow {
                         }
                         NumberAnimation {
                             target: slide; property: "y"
-                            from: win.liquid ? 9 : 0
-                            to: 0; duration: win.liquid ? 280 : 0
+                            from: backend.motionProfile==="liquid" ? 5 : 0
+                            to: 0; duration: backend.motionProfile==="liquid" ? 135 : 0
                             easing.type: Easing.OutBack; easing.overshoot: 0.85
                         }
                         NumberAnimation {
-                            target: body; property: "opacity"; from: win.liquid ? .75 : .48; to: 1
-                            duration: win.liquid ? 135 : backend.motionProfile === "drift" ? 180 : 85
+                            target: body; property: "opacity"; from: .8; to: 1
+                            duration: backend.motionProfile === "drift" ? 150 : 85
                             easing.type: Easing.OutQuad
                         }
                     }
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width-2*content.pad
-                    spacing: 24
+                    spacing: win.urban ? 16 : 24
                     enabled: !backend.busy
                     Caption { visible: backend.loading && !backend.page.groups.length; text: qsTr("Loading…"); color: win.soft }
                     Loader {
@@ -835,6 +891,11 @@ ApplicationWindow {
                         visible: active
                         width: parent.width
                         sourceComponent: Overview { app: win }
+                    }
+                    InterfacePicker {
+                        app: win
+                        width: parent.width
+                        visible: backend.current==="appearance" && !win.expanded
                     }
                     Loader {
                         id: library
@@ -847,22 +908,17 @@ ApplicationWindow {
                             onManage: tools.open()
                         }
                     }
-                    GlassLink {
-                        app: win
-                        width: parent.width
-                        visible: win.appearance && !win.expanded
-                    }
                     Repeater {
                         model: (win.appearance && win.expanded) || win.inStore || backend.current==="overview" ? [] : backend.page.groups
                         delegate: Column {
                             id: group
                             required property var modelData
                             readonly property var rows: modelData.rows
-                            readonly property bool tiled: width>=win.fs*29 && rows.length>1 &&
+                            readonly property bool tiled: !win.editorial && width>=win.fs*29 && rows.length>1 &&
                                 (rows.every(row => row.kind==="open") ||
                                  (["appearance","apps"].includes(backend.current) && rows.every(row => ["choice","info"].includes(row.kind))))
                             width: body.width
-                            spacing: 13
+                            spacing: win.urban ? 8 : 13
                             SectionTitle { width: parent.width; text: group.modelData.title }
                             GridLayout {
                                 width: parent.width
@@ -1235,7 +1291,7 @@ ApplicationWindow {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 5
-                radius: win.curve-5
+                radius: win.innerCurve
                 color: Qt.alpha(win.strong,line.down ? 0.105 : line.hovered || line.visualFocus ? 0.056 : 0)
                 border.color: line.visualFocus ? win.accent : "transparent"
                 border.width: 2
@@ -1243,7 +1299,7 @@ ApplicationWindow {
             }
         }
         function focusControl() { return inlineOptions ? samples.itemAt(Math.max(0,choiceIndex)) : kind==="slider" ? adjustment : line }
-        implicitHeight: Math.max(win.fs+44,rowText.implicitHeight+24,shownValue.visible ? shownValue.implicitHeight+24 : 0)
+        implicitHeight: Math.max(win.fs+(win.urban ? 33 : win.editorial ? 51 : 44),rowText.implicitHeight+(win.urban ? 16 : 24),shownValue.visible ? shownValue.implicitHeight+24 : 0)
         focusPolicy: interactive || activeFocus ? Qt.StrongFocus : Qt.NoFocus
         hoverEnabled: interactive
         Accessible.name: dataRow.title
@@ -1265,6 +1321,7 @@ ApplicationWindow {
             spacing: 14
             RoundIcon {
                 app: win
+                visible: !win.editorial
                 name: Glyphs.symbolFor(line.dataRow)
                 ink: line.kind === "info" && !line.dataRow.value ? win.soft : win.strong
                 side: 34
@@ -1360,8 +1417,8 @@ ApplicationWindow {
                 readonly property bool on: line.dataRow.value==="on"
                 implicitWidth: 42
                 implicitHeight: 24
-                radius: height/2
-                color: on ? win.fill : Qt.alpha(win.strong,0.14)
+                radius: win.urban ? 3 : height/2
+                color: on ? win.accent : Qt.alpha(win.strong,0.14)
                 border.color: Qt.alpha(win.strong,0.12)
                 Rectangle {
                     anchors.fill: parent
@@ -1375,10 +1432,10 @@ ApplicationWindow {
                 Rectangle {
                     width: line.down && win.moving ? 21 : 18
                     height: 18
-                    radius: 9
+                    radius: win.urban ? 2 : 9
                     x: track.on !== win.rtl ? track.width-width-3 : 3
                     y: 3
-                    color: track.on ? win.contrast : win.strong
+                    color: track.on ? win.accentInk : win.strong
                     border.color: Qt.alpha("black",0.085)
                     Behavior on width { enabled: win.moving; NumberAnimation { duration: 90 } }
                 }
@@ -1439,7 +1496,7 @@ ApplicationWindow {
         background: Rectangle {
             // Keep underlying labels out of the lens, including at its rim.
             color: win.bg
-            radius: 23
+            radius: win.curve
             GlassPane { anchors.fill: parent; app: win; radius: parent.radius; depth: 0.82; dialog: true }
         }
     }

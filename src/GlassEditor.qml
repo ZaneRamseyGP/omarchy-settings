@@ -15,13 +15,14 @@ Item {
     property string error: ""
     readonly property bool small: app.height < 760
     readonly property int idealHeight: 702 + Math.max(0,fs-14)*6
-    property int tab: 0
-    readonly property var tabs: [qsTr("Looks"),qsTr("Glass"),qsTr("Color"),qsTr("Details")]
+    property int tab: 1
+    readonly property bool previewGlass: enablePanels.checked
+    readonly property var tabs: [qsTr("Finishes"),qsTr("Glass"),qsTr("Color"),qsTr("Details")]
     // Surface, accent, rim light, typeface, then optics in slider order.
     readonly property var looks: [
-        [qsTr("Editorial"),"#392c2d","#ff8464","#fff3db",1,[62,39,39,14,28,38,46,28,28,13,14,24,25,24]],
-        [qsTr("Victorian"),"#611d43","#efbe70","#fff2cb",3,[49,47,62,54,83,76,70,46,78,28,38,32,79,65]],
-        [qsTr("Urban"),"#1c252b","#cefd61","#f1f8dc",2,[27,61,27,8,53,69,48,135,20,58,28,71,45,38]],
+        [qsTr("Ink"),"#392c2d","#ff8464","#fff3db",1,[62,39,39,14,28,38,46,28,28,13,14,24,25,24]],
+        [qsTr("Garnet"),"#611d43","#efbe70","#fff2cb",3,[49,47,62,54,83,76,70,46,78,28,38,32,79,65]],
+        [qsTr("Neon"),"#1c252b","#cefd61","#f1f8dc",2,[27,61,27,8,53,69,48,135,20,58,28,71,45,38]],
         [qsTr("Tide"),"#123f68","#67def7","#d0ffff",0,[27,77,61,87,79,94,76,52,80,63,84,84,35,46]],
         [qsTr("Alpine"),"#244351","#bce0ed","#fcfeff",0,[78,45,31,33,38,42,64,78,40,16,30,33,25,37]],
         [qsTr("Nocturne"),"#30215f","#c8acff","#f9cfff",2,[36,66,77,60,90,85,83,317,69,97,66,90,66,54]],
@@ -58,7 +59,7 @@ Item {
             colors.role=Math.max(0,colors.roles.indexOf(target.slice(6)))
         } else if (target==="glass-desktop") tab=3
         else if (target) tab=tabFor(keys.indexOf(target.slice(6)))
-        else tab=0
+        else tab=1
         scroll.contentY=0
     }
     onTabChanged: scroll.contentY=0
@@ -76,6 +77,7 @@ Item {
     readonly property int selected: draft.tint ? -1 : presets.findIndex(p => p[1].every((v,i) => draft[keys[i]] === v))
     readonly property bool changed: Object.keys(original).some(key => original[key] !== draft[key])
     function begin() {
+        enablePanels.checked = app.panelsEnabled
         original = Object.assign({},backend.glass)
         draft = original
         error = ""
@@ -102,10 +104,13 @@ Item {
     Connections {
         target: backend
         function onGlassChanged() {
-            if (editor.visible && !editor.changed) editor.begin()
+            if (editor.visible && !editor.changed && enablePanels.checked===editor.app.panelsEnabled) editor.begin()
         }
         function onGlassSaved(message) {
-            if (!message) editor.dismiss()
+            if (!message) {
+                editor.app.setPanels(enablePanels.checked)
+                editor.dismiss()
+            }
             else editor.error = message
         }
     }
@@ -155,10 +160,10 @@ Item {
             Glyph { name: "liquid"; ink: editor.app.accent; side: 24 }
             Type { font.family: editor.app.displayFont; text: qsTr("Glass style"); font.pixelSize: editor.fs+6; font.bold: true }
             Item { Layout.fillWidth: true }
-            Type {
-                text: editor.selectedLook>=0 ? editor.looks[editor.selectedLook][0] : editor.selected<0 || editor.draft.dye ? qsTr("Custom") : editor.presets[editor.selected][0]
-                color: editor.app.soft
-                font.pixelSize: editor.fs-1
+            CheckBox {
+                id: enablePanels
+                objectName: "previewPanels"
+                text: qsTr("Glass panels")
             }
         }
         Rectangle {
@@ -237,18 +242,17 @@ Item {
             Layout.fillWidth: true
             spacing: 6
             Repeater {
-                model: editor.tabs
+                model: [1,0,2,3]
                 Choice {
-                    required property int index
-                    required property string modelData
+                    required property int modelData
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
-                    objectName: "glass-tab-"+index
-                    text: modelData
-                    primary: editor.tab===index
+                    objectName: "glass-tab-"+modelData
+                    text: editor.tabs[modelData]
+                    primary: editor.tab===modelData
                     Accessible.role: Accessible.PageTab
                     Accessible.checked: primary
-                    onClicked: editor.tab=index
+                    onClicked: editor.tab=modelData
                 }
             }
         }
@@ -273,7 +277,7 @@ Item {
                     columnSpacing: 10
                     rowSpacing: 10
                     Repeater {
-                        model: editor.looks
+                        model: editor.tab===0 ? editor.looks : []
                         LookCard {
                             required property var modelData
                             app: editor.app
@@ -293,7 +297,7 @@ Item {
                     visible: editor.tab===2
                 }
                 GridLayout {
-                    visible: editor.tab===3
+                    visible: editor.tab===3 && editor.app.styleIndex===0
                     width: parent.width
                     columns: width<editor.fs*26 ? 2 : 4
                     Repeater {
@@ -429,14 +433,13 @@ Item {
                     wrapMode: Text.Wrap
                     color: editor.app.soft
                     font.pixelSize: editor.fs-1
-                    visible: editor.tab===3 || !editor.app.liquid || !editor.app.shaders
-                    text: !editor.app.liquid ? qsTr("Choose Liquid in Windows → Motion to use this style.") :
-                          !editor.app.shaders ? qsTr("Software rendering limits the available effects.") :
+                    visible: editor.tab===3 || !editor.app.shaders
+                    text: !editor.app.shaders ? qsTr("Software rendering limits the available effects.") :
                           backend.glassLinked ? qsTr("Shared with Control Center.") : qsTr("Applies only to Settings.")
                 }
                 CheckBox {
                     id: desktop
-                    visible: editor.tab===3 && backend.glassLinked && editor.app.liquid
+                    visible: editor.tab===3 && backend.glassLinked && backend.motionProfile==="liquid"
                     objectName: "glass-desktop"
                     width: parent.width
                     text: qsTr("Match desktop blur and reload Hyprland on apply")
@@ -471,9 +474,15 @@ Item {
             Choice {
                 objectName: "glass-apply"
                 text: qsTr("Apply")
-                enabled: editor.changed && !backend.busy
+                enabled: (editor.changed || enablePanels.checked!==editor.app.panelsEnabled) && !backend.busy
                 primary: true
-                onClicked: backend.saveGlass(editor.draft,editor.original)
+                onClicked: {
+                    if (editor.changed) backend.saveGlass(editor.draft,editor.original)
+                    else {
+                        editor.app.setPanels(enablePanels.checked)
+                        editor.dismiss()
+                    }
+                }
             }
         }
     }

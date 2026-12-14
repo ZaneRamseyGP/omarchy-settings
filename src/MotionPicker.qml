@@ -12,7 +12,7 @@ Column {
     spacing: 12
     readonly property int fs: app.fs
     readonly property var descriptions: [
-        qsTr("Glass and fluid controls"), qsTr("Sliding transitions"),
+        qsTr("Fluid transitions"), qsTr("Sliding transitions"),
         qsTr("Short fades"), qsTr("Use original settings")
     ]
 

@@ -36,10 +36,9 @@ Slider {
         x: level.leftPadding
         y: level.topPadding+(level.availableHeight-height)/2
         width: level.availableWidth
-        height: level.thickness
-        radius: height/2
-        color: level.liquid ? "transparent" : Qt.alpha(level.app.light ? "#000000" : "#08080a",level.app.light ? 0.12 : 0.4)
-        border.color: level.liquid ? "transparent" : Qt.alpha(level.app.strong,0.18)
+        height: level.liquid ? level.thickness : level.app.urban ? 9 : 7
+        radius: level.app.urban ? 1 : height/2
+        color: level.liquid ? "transparent" : Qt.alpha(level.app.strong,0.14)
         ShaderEffect {
             id: channel
             anchors.fill: parent
@@ -64,12 +63,9 @@ Slider {
             x: level.mirrored ? parent.width-width : 0
             width: height+(parent.width-height)*level.position
             height: parent.height
-            radius: height/2
+            radius: parent.radius
             opacity: level.muted ? 0.6 : 1
-            gradient: Gradient {
-                GradientStop { position: 0; color: level.app.fill }
-                GradientStop { position: 1; color: Qt.tint(level.app.fill, Qt.alpha(level.app.contrast,0.13)) }
-            }
+            color: level.app.accent
         }
         Rectangle {
             visible: level.visualFocus
@@ -81,18 +77,14 @@ Slider {
             border.width: 2
         }
     }
-    handle: Item {
+    handle: Rectangle {
         visible: level.enabled && !level.liquid
-        width: level.thickness
-        height: level.thickness
+        width: level.app.urban ? 10 : 17
+        height: 17
+        radius: level.app.urban ? 1 : height/2
+        color: level.pressed ? level.app.accent : level.app.strong
+        border.color: level.app.card
         x: level.leftPadding+level.visualPosition*(level.availableWidth-width)
         y: level.topPadding+(level.availableHeight-height)/2
-        Rectangle {
-            anchors.centerIn: parent
-            width: 2
-            height: parent.height*0.45
-            radius: 1
-            color: Qt.alpha(level.app.contrast,level.pressed ? 0.9 : 0.48)
-        }
     }
 }

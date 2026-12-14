@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QScopeGuard>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -820,15 +821,21 @@ private slots:
     }
 
     void windowLoadsAndAnswersTheKeyboard() {
-        // Keep shared style writes and the motion profile inside the fixture.
+        // Isolate wallpaper reads too. A live theme switch replaces the entire
+        // backgrounds folder while the renderer may still be decoding it.
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
+        const auto home = qgetenv("HOME");
+        qputenv("HOME",dir.path().toUtf8());
         auto state = qgetenv("XDG_STATE_HOME");
         qputenv("XDG_STATE_HOME",dir.path().toUtf8());
-        auto restoreState = qScopeGuard([state] {
+        auto restoreState = qScopeGuard([state,home] {
+            if (home.isNull()) qunsetenv("HOME");
+            else qputenv("HOME",home);
             if (state.isNull()) qunsetenv("XDG_STATE_HOME");
             else qputenv("XDG_STATE_HOME",state);
         });
+        QVERIFY(currentDir().startsWith(dir.path()+"/"));
         QVERIFY(Glass::path().startsWith(dir.path()+"/"));
         const auto profile = Motion::read().path;
         QVERIFY(profile.startsWith(dir.path()+"/"));
@@ -895,6 +902,32 @@ private slots:
             QTest::mouseClick(window,Qt::LeftButton,Qt::NoModifier,control->mapToScene(control->boundingRect().center()).toPoint());
         };
         QTRY_VERIFY(item(root,"row-demo"));
+        // The Settings layout is independent of desktop motion and shared glass.
+        QCOMPARE(window->property("styleIndex").toInt(),0);
+        QVERIFY(!window->property("liquid").toBool());
+        const auto rail = window->property("rail").toInt();
+        auto selectStyle = [&](const QString &name, int index) {
+            QSignalSpy rendered(window,&QQuickWindow::frameSwapped);
+            window->update();
+            QTRY_VERIFY(!rendered.empty());
+            click(item(root,"style-"+name));
+            QTRY_COMPARE(window->property("styleIndex").toInt(),index);
+        };
+        selectStyle("urban",2);
+        QVERIFY(window->property("rail").toInt()<rail);
+        const auto path = dir.filePath("omaset/interface.ini");
+        QTRY_COMPARE(QSettings(path,QSettings::IniFormat).value("layoutName").toString(),"urban");
+        selectStyle("editorial",1);
+        QVERIFY(window->property("rail").toInt()>rail);
+        selectStyle("victorian",3);
+        click(item(root,"glassPanels"));
+        QTRY_VERIFY(window->property("liquid").toBool());
+        QCOMPARE(window->property("styleIndex").toInt(),3);
+        click(item(root,"glassPanels"));
+        QTRY_VERIFY(!window->property("liquid").toBool());
+        selectStyle("everyday",0);
+        QCOMPARE(backend.motionProfile(),"liquid");
+        QVERIFY(!QFileInfo::exists(Glass::path()));
         auto *glass = window->findChild<QObject *>("glassSheet");
         QVERIFY(glass);
         auto selectTab = [&](int tab) {
@@ -925,6 +958,9 @@ private slots:
         QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,end);
         QTRY_VERIFY(qAbs(lens->property("velocity").toDouble())<0.01);
         QVERIFY(lens->x()<start);
+        click(item(root,"previewPanels"));
+        QTRY_VERIFY(window->property("liquid").toBool());
+        selectTab(0);
         click(item(root,"look-1"));
         QCOMPARE(window->property("glass").toMap()["accent"].toInt(),0xefbe70+1);
         selectTab(1);
@@ -932,6 +968,7 @@ private slots:
         QCOMPARE(window->property("glass").toMap()["reflection"].toInt(),96);
         QTest::keyClick(window,Qt::Key_Escape);
         QTRY_VERIFY(!glass->property("visible").toBool());
+        QVERIFY(!window->property("liquid").toBool());
         QCOMPARE(backend.glass(),Glass::defaults());
         QVERIFY(!QFileInfo::exists(Glass::path()));
         openGlass();

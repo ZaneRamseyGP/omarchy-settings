@@ -8,7 +8,9 @@ Column {
     readonly property int fs: app.fs
     readonly property var info: app.look
     readonly property var rows: backend.page.groups[0]?.rows || []
-    readonly property int inset: width < 570 ? 16 : 28
+    readonly property int inset: width < 570 || app.urban ? 16 : app.classic ? 30 : 24
+    readonly property bool split: app.editorial && width >= fs*43
+    readonly property bool dense: app.urban && width >= fs*54
     readonly property bool narrow: width < fs*28
     function control(key) { return app.liveRow(rows.find(item => item.id === key)) }
     function toggle(row) { app.change(row,row.value === "on" ? "off" : "on") }
@@ -32,7 +34,7 @@ Column {
             Behavior on color { enabled: panel.app.moving; ColorAnimation { duration: 100 } }
             border.width: 2
             border.color: link.visualFocus ? panel.app.accent : "transparent"
-            radius: 14
+            radius: panel.app.innerCurve
         }
     }
     component Next: Glyph {
@@ -93,7 +95,7 @@ Column {
                     id: description
                     Layout.fillWidth: true
                     spacing: 2
-                    Type { width: parent.width; font.pixelSize: panel.fs+1; font.weight: Font.DemiBold; text: tile.title; wrapMode: Text.Wrap }
+                    Type { width: parent.width; font.family: panel.app.displayFont; font.pixelSize: panel.fs+(panel.app.editorial ? 5 : panel.app.urban ? 0 : 1); font.weight: Font.DemiBold; text: tile.title; wrapMode: Text.Wrap }
                     Type { width: parent.width; color: panel.app.soft; font.pixelSize: panel.fs-1; text: tile.stateText }
                 }
                 Next {}
@@ -109,7 +111,8 @@ Column {
         readonly property var row: panel.control(key)
         readonly property var mute: key==="sink.volume" ? panel.control("sink.mute") : null
         readonly property bool muted: mute?.value === "on"
-        width: parent.width
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
         RowLayout {
             width: parent.width
             spacing: 0
@@ -133,7 +136,7 @@ Column {
                     anchors.margins: 6
                     spacing: 8
                     Glyph { visible: !control.mute; side: 21; ink: panel.app.strong; name: control.symbol }
-                    Type { Layout.fillWidth: true; text: control.title; font.pixelSize: panel.fs+1; font.weight: Font.DemiBold }
+                    Type { Layout.fillWidth: true; text: control.title; font.family: panel.app.displayFont; font.pixelSize: panel.fs+(panel.app.editorial ? 5 : 1); font.weight: Font.DemiBold }
                     Type {
                         color: panel.app.soft
                         text: !control.row ? qsTr("Unavailable") : (control.muted ? qsTr("Muted")+"  ·  " : "")+Math.round(slider.value)+"%"
@@ -162,6 +165,14 @@ Column {
         height: controls.height+panel.inset*2
         radius: panel.app.panelRadius
         depth: 1
+        Rectangle {
+            visible: panel.app.classic
+            anchors.fill: parent
+            anchors.margins: 6
+            color: "transparent"
+            border.color: panel.app.edge
+            radius: Math.max(0,parent.radius-5)
+        }
         Column {
             id: controls
             x: panel.inset
@@ -170,32 +181,53 @@ Column {
             spacing: panel.inset-2
             GridLayout {
                 width: parent.width
-                columns: panel.narrow ? 1 : 3
-                uniformCellHeights: true
-                rowSpacing: panel.narrow ? 4 : 16
-                columnSpacing: panel.inset-6
-                Tile {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1
-                    key: "wifi"; title: "Wi-Fi"; symbol: row && !active ? "offline" : "network"; page: "network"
+                columns: panel.split ? 3 : 1
+                rowSpacing: panel.inset-2
+                columnSpacing: panel.inset
+                GridLayout {
+                    id: tiles
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: panel.split ? 2 : 1
+                    columns: panel.split || panel.narrow ? 1 : panel.dense ? 4 : 3
+                    uniformCellHeights: true
+                    rowSpacing: panel.split || panel.narrow ? 4 : 14
+                    columnSpacing: panel.inset-6
+                    Tile {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        key: "wifi"; title: "Wi-Fi"; symbol: row && !active ? "offline" : "network"; page: "network"
+                    }
+                    Rectangle { color: panel.app.edge; visible: tiles.columns===3; Layout.preferredWidth: 1; Layout.preferredHeight: 38 }
+                    Tile {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        key: "bluetooth"; title: qsTr("Bluetooth"); symbol: "devices"; page: "devices"
+                    }
+                    Tile {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        key: "dnd"; title: qsTr("Focus"); symbol: "focus"; page: "notifications"
+                    }
+                    Rectangle { color: panel.app.edge; visible: tiles.columns===3; Layout.preferredWidth: 1; Layout.preferredHeight: 38 }
+                    Tile {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        key: "source.mute"; title: qsTr("Microphone"); symbol: row && !active ? "micOff" : "mic"; page: "sound"; invert: true
+                    }
                 }
-                Rectangle { color: panel.app.edge; visible: !panel.narrow; Layout.preferredWidth: 1; Layout.preferredHeight: 38 }
-                Tile {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1
-                    key: "bluetooth"; title: qsTr("Bluetooth"); symbol: "devices"; page: "devices"
+                Rectangle {
+                    Layout.fillWidth: !panel.split
+                    Layout.fillHeight: panel.split
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 1
+                    color: panel.app.edge
                 }
-                Tile {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1
-                    key: "dnd"; title: qsTr("Focus"); symbol: "focus"; page: "notifications"
-                }
-                Rectangle { color: panel.app.edge; visible: !panel.narrow; Layout.preferredWidth: 1; Layout.preferredHeight: 38 }
-                Tile {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1
-                    key: "source.mute"; title: qsTr("Microphone"); symbol: row && !active ? "micOff" : "mic"; page: "sound"; invert: true
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: panel.split ? 3 : 1
+                    columns: panel.dense || (panel.app.classic && !panel.narrow && panel.width>=panel.fs*41) ? 2 : 1
+                    columnSpacing: panel.inset
+                    rowSpacing: panel.inset-2
+                    Level { key: "brightness"; title: qsTr("Display"); symbol: "brightness"; page: "displays" }
+                    Level { key: "sink.volume"; title: qsTr("Sound"); symbol: "sound"; page: "sound" }
                 }
             }
-            Rule {}
-            Level { key: "brightness"; title: qsTr("Display"); symbol: "brightness"; page: "displays" }
-            Level { key: "sink.volume"; title: qsTr("Sound"); symbol: "sound"; page: "sound" }
             Rule {}
             Grid {
                 id: shortcuts
@@ -226,7 +258,7 @@ Column {
 
     GridLayout {
         width: parent.width
-        columns: width < panel.fs*42 ? 1 : 3
+        columns: width < panel.fs*42 || panel.app.urban || panel.app.editorial ? 1 : 3
         columnSpacing: 12
         rowSpacing: 10
         Repeater {
@@ -239,7 +271,7 @@ Column {
                 objectName: "overview-"+modelData[0]
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                Layout.preferredHeight: 54+panel.fs*2
+                Layout.preferredHeight: (panel.app.urban ? 29 : panel.app.editorial ? 36 : 54)+panel.fs*2
                 Accessible.name: modelData[1]+", "+modelData[2]
                 onClicked: panel.app.go(modelData[0],modelData[3])
                 background: GlassPane {
@@ -252,12 +284,25 @@ Column {
                     anchors.fill: parent
                     anchors.margins: 15
                     spacing: 10
-                    RoundIcon { app: panel.app; side: 38; name: summary.modelData[0]; ink: panel.app.accent }
-                    Column {
+                    RoundIcon { visible: !panel.app.editorial; app: panel.app; side: 38; name: summary.modelData[0]; ink: panel.app.accent }
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 4
-                        Type { width: parent.width; text: summary.modelData[1]; font.weight: Font.DemiBold }
-                        Type { width: parent.width; text: summary.modelData[2]; color: panel.app.soft; font.pixelSize: panel.fs-2 }
+                        columns: panel.app.editorial || panel.app.urban ? 2 : 1
+                        rowSpacing: 4
+                        Type {
+                            Layout.fillWidth: true
+                            text: summary.modelData[1]
+                            font.family: panel.app.displayFont
+                            font.pixelSize: panel.fs+(panel.app.editorial ? 5 : 0)
+                            font.weight: Font.DemiBold
+                        }
+                        Type {
+                            Layout.maximumWidth: Math.max(1,(summary.width-76)*(parent.columns===2 ? 0.43 : 1))
+                            Layout.fillWidth: parent.columns===1
+                            text: summary.modelData[2]
+                            color: panel.app.soft
+                            font.pixelSize: panel.fs-(parent.columns===1 ? 2 : 0)
+                        }
                     }
                     Next {}
                 }

@@ -6,7 +6,7 @@ Rectangle {
     required property var app
     property bool focused: false
     property bool highlighted: false
-    radius: Math.min(height/2,12)
+    radius: Math.min(height/2,12,app.curve)
     border.width: focused ? 2 : 1
     border.color: focused ? app.accent : Qt.alpha(app.strong,highlighted ? 0.34 : 0.16)
     color: app.liquid ? Qt.alpha(app.light ? "white" : "#090a10",app.light ? 0.52 : 0.36) : app.bg

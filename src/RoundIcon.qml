@@ -8,7 +8,7 @@ Item {
     property alias status: glyph.status
     property int side: 40
     property bool active: false
-    property color ink: active ? app.contrast : app.strong
+    property color ink: active ? (app.liquid ? app.contrast : app.accentInk) : app.strong
     property AbstractButton trigger: null
     readonly property bool drop: !!trigger && app.liquid && app.shaders
     readonly property bool held: !!trigger?.down
@@ -18,7 +18,14 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: !circle.drop
+        radius: circle.app.urban ? 3 : circle.app.editorial ? 6 : width/2
+        color: circle.active ? circle.app.accent : Qt.alpha(circle.app.strong,circle.over ? .125 : circle.trigger ? .07 : 0)
+        border.color: circle.app.classic || circle.app.liquid ? circle.app.edge : "transparent"
+        visible: !circle.app.liquid
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: !circle.drop && circle.app.liquid
         radius: width/2
         border.color: Qt.alpha(circle.app.strong,circle.active ? 0.5 : 0.18)
         gradient: Gradient {
@@ -71,7 +78,7 @@ Item {
         visible: !!circle.trigger?.visualFocus
         anchors.fill: parent
         anchors.margins: -2
-        radius: width/2
+        radius: circle.app.urban ? 3 : circle.app.editorial ? 6 : width/2
         color: "transparent"
         border.color: circle.app.accent
         border.width: 2

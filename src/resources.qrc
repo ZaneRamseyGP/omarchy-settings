@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file>InterfacePicker.qml</file>
         <file>GlassEditor.qml</file>
         <file>GlassColor.qml</file>
         <file>LookCard.qml</file>

@@ -64,6 +64,6 @@ Item {
     PictureMask {
         id: mask
         picture: cover
-        radius: cover.fillMode===Image.PreserveAspectCrop ? art.app.curve-10 : 0
+        radius: cover.fillMode===Image.PreserveAspectCrop ? art.app.innerCurve : 0
     }
 }

@@ -252,7 +252,7 @@ Item {
                                         preview.grabToImage(result => { if (detail) detail.swatches=detail.storeView.catalog.swatches(result.image) },Qt.size(160,90))
                                 }
                             }
-                            PictureMask { id: mask; picture: photo; radius: detail.app.curve-9 }
+                            PictureMask { id: mask; picture: photo; radius: detail.app.innerCurve }
                         }
                         AbstractButton {
                             id: expandPreview

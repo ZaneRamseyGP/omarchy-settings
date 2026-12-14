@@ -1,4 +1,4 @@
-![Overview with the Cozy UI wallpaper](docs/overview.png)
+![Overview with the Everyday layout](docs/overview.png)
 
 # Omarchy Settings
 
@@ -6,7 +6,7 @@ A community-built settings app for [Omarchy](https://omarchy.org/). Find desktop
 
 This is an independent project. It was tested on Omarchy 4.6.1 with Hyprland. Hardware support and available controls depend on your session. The interface includes English, Danish, and Arabic.
 
-[Install](#install) · [First steps](#first-steps) · [Glass style](#glass-style) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
+[Install](#install) · [First steps](#first-steps) · [Interface style](#interface-style) · [Glass style](#glass-style) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
 
 ## Install
 
@@ -42,7 +42,7 @@ Press **Super + Space** and search for **Omarchy Settings**, or run `~/.local/bi
 
 ## First steps
 
-**Overview** follows the Control Center layout. Click a circle to toggle Wi-Fi, Bluetooth, Focus (Do Not Disturb) or the microphone. Click its label to open the full settings page. When a device is unavailable, the label still works.
+**Overview** puts quick controls and shortcuts together. Click an icon to toggle Wi-Fi, Bluetooth, Focus (Do Not Disturb) or the microphone. Click its label to open the full settings page. When a device is unavailable, the label still works.
 
 Drag **Display** or **Sound** to adjust brightness or volume. Click the speaker to mute or unmute. Scrolling over a slider moves the page and leaves the level alone. The shortcuts below open keyboard shortcuts, the default terminal setting, power controls and motion settings.
 
@@ -52,24 +52,37 @@ In **Appearance**, select a miniature desktop or press **Ctrl+←** or **Ctrl+�
 
 In **Windows**, hover over a corner or opacity option or focus it with **Tab**. The three miniature workspaces show the effect over your wallpaper. Click or press **Enter** to apply it. Narrow windows use dropdowns to save space.
 
-Choose **Overview → Motion** or **Windows → Motion** to switch profiles. **Liquid** adds glass panels, responsive toggles and refracting sliders. **Drift** slides pages into place. **Quiet** uses short fades. **Original** restores your existing desktop transitions and turns off the extra effects in Settings. **Accessibility → Reduce motion** takes priority over all four profiles.
+Choose **Overview → Motion** or **Windows → Motion** to switch profiles. **Liquid** adds fluid transitions and spring motion. **Drift** slides pages into place. **Quiet** uses short fades. **Original** restores your existing desktop transitions and turns off page transitions in Settings. **Accessibility → Reduce motion** takes priority over all four profiles.
 
 When the Control Center motion layer is installed, both apps share one profile. Settings asks before reloading Hyprland. Liquid can enable two-pass blur across the desktop. Without the layer, profiles affect only Settings. Glass samples the wallpaper and never captures other windows. Software rendering uses static highlights.
 
 [Motion profiles with Control Center](docs/motion.png) · [Appearance gallery](docs/appearance.png) · [Workspace layouts in a light theme](docs/windows.png)
 
+## Interface style
+
+Open **Appearance → Interface style**. Pick a layout to change Settings and its Store immediately. Select **Everyday** to go back. You can also search for a style by name and press **Enter** to focus it before choosing it.
+
+| Style | What changes |
+| --- | --- |
+| Everyday | Solid panels, icon navigation and full-width brightness and sound sliders |
+| Editorial | Serif headings, text navigation, list views and a split Overview |
+| Urban | Compact rows, monospace type, squared controls and a single row of quick toggles |
+| Victorian | Centered section headings, brass accents, framed panels and side-by-side sliders |
+
+[Compare the four layouts](docs/styles.png). Controls stack on narrow windows. Turn on **Glass panels** for any layout, or leave it off for solid surfaces. Layout and panel visibility are saved locally in `$XDG_STATE_HOME/omaset/interface.ini`, normally under `~/.local/state`. Changing either leaves the desktop theme, motion profile, other apps and saved glass recipe alone.
+
 ## Glass style
 
-Press **Ctrl+G** or open **Appearance → Glass style**. You can also reach the editor from **Windows → Motion**. Drag the sample over your wallpaper or focus it with Tab and move it with the arrow keys. Changes stay in the preview until you choose **Apply**. **Esc** cancels the preview. **Reset** followed by **Apply** restores the default style and turns off desktop blur matching.
+Press **Ctrl+G** or open **Appearance → Customize glass**. You can also reach the editor from **Windows → Motion**. Drag the sample over your wallpaper or focus it with Tab and move it with the arrow keys. Changes stay in the preview until you choose **Apply**. **Esc** cancels the preview. **Reset** followed by **Apply** restores the default style and turns off desktop blur matching.
 
 ![Glass editor with a live wallpaper preview](docs/glass.png)
 
-- **Looks** offers 18 starting points including Editorial, Victorian and Urban. Pick a card, then scroll for more. A look changes the glass and heading style. Your wallpaper and installed Omarchy theme stay in place.
 - **Glass** has Clear, Liquid, Frosted and Prism presets. Tune background blur, transparency, saturation, roundness, reflections, refraction, highlights and the light angle.
+- **Finishes** offers 18 glass recipes, including Ink, Garnet and Neon. Choosing a finish keeps your interface layout.
 - **Color** sets the surface, accent and rim light independently. Drag in the [color picker](docs/color.png) or type a six-digit hex code. **Use theme** resets the selected color. **Tint strength** controls the surface color.
-- **Details** adjusts the heading typeface, edge thickness, color dispersion, magnification, pointer response and shadow depth.
+- **Details** adjusts edge thickness, color dispersion, magnification, pointer response and shadow depth. Everyday also lets you customize the glass heading font.
 
-The style follows the **Liquid** motion profile. Other profiles keep their own appearance. Settings uses a still wallpaper for reflections. Software rendering supports fewer effects.
+Check **Glass panels** in the editor to see the effect throughout Settings. Leaving it unchecked lets you save a recipe for later. Glass panels work with all four motion profiles. Settings uses a still wallpaper for reflections. Software rendering supports fewer effects.
 
 ### Optional Control Center and Glass Bar integration
 

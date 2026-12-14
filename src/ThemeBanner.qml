@@ -12,7 +12,7 @@ Rectangle {
     required property color accentInk
     required property int textSize
     required property string uiFont
-    radius: 18
+    required property string displayFont
     required property bool wallpapers
     required property int position
     required property int count
@@ -43,7 +43,7 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         clip: true
     }
-    PictureMask { id: mask; picture: photo; radius: banner.radius-9 }
+    PictureMask { id: mask; picture: photo; radius: Math.max(1,banner.radius-9) }
     Image {
         visible: photo.status !== Image.Ready && !!backend.logo
         anchors.centerIn: photo
@@ -97,7 +97,7 @@ Rectangle {
             width: parent.width
             text: banner.title
             color: banner.ink
-            font.family: banner.uiFont
+            font.family: banner.displayFont
             font.pixelSize: banner.textSize + (banner.width < 585 ? 12 : 20)
             font.weight: Font.Bold
             font.letterSpacing: -0.6

@@ -60,6 +60,7 @@ Flickable {
             Type {
                 text: shelf.title
                 Layout.fillWidth: true
+                font.family: discover.app.displayFont
                 font.pixelSize: discover.fs+5
                 font.bold: true
             }
@@ -157,7 +158,7 @@ Flickable {
                         anchors.margins: 9
                         app: discover.app
                     }
-                    PictureMask { id: mask; picture: cover; radius: discover.app.curve-9 }
+                    PictureMask { id: mask; picture: cover; radius: discover.app.innerCurve }
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 9
@@ -192,6 +193,7 @@ Flickable {
                     Type {
                         width: parent.width
                         text: qsTr("Make it yours")
+                        font.family: discover.app.displayFont
                         font.pixelSize: discover.fs+(discover.wide ? 23 : 15)
                         font.bold: true
                         fontSizeMode: Text.HorizontalFit

@@ -108,6 +108,8 @@ Column {
         accentInk: library.app.accentInk
         textSize: library.fs
         uiFont: library.app.uiFont
+        displayFont: library.app.displayFont
+        radius: library.app.curve
         wallpapers: library.app.wallpapers
         previewing: !!library.app.candidate
         title: library.app.preview?.name || library.app.look.name || qsTr("Custom")
