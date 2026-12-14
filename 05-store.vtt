@@ -1,121 +1,142 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:04.008
-Open Store at the bottom of
-the sidebar. Discover brings
+00:00:00.458 --> 00:00:04.368
+Let's find a video player,
+then take a look at plugins and themes.
 
-00:00:04.008 --> 00:00:07.875
-together featured apps, plugin
-collections and themes.
+00:00:04.368 --> 00:00:07.034
+Open the Store at the bottom
+of the sidebar.
 
-00:00:07.875 --> 00:00:12.629
-Press Control 1 for Apps. Filter by
-category, or choose a repository.
+00:00:07.625 --> 00:00:12.275
+Press Control one to open Apps.
+You can narrow the list by category,
 
-00:00:12.629 --> 00:00:16.500
-The source label tells you
-where the package comes from.
+00:00:12.275 --> 00:00:16.363
+or use these filters to see which
+repository supplies a package.
 
-00:00:16.500 --> 00:00:19.936
-Press Control L and search
-for VLC. Results come from
+00:00:16.958 --> 00:00:18.648
+I already know what I'm looking for,
 
-00:00:19.936 --> 00:00:23.500
-the supported apps available
-in your package databases.
+00:00:18.648 --> 00:00:23.203
+so I'll press Control L and type VLC.
+There's the media player.
 
-00:00:23.500 --> 00:00:27.029
-Open the listing to check
-the description, version and
+00:00:23.792 --> 00:00:26.982
+Open the listing and check
+the package name and source.
 
-00:00:27.029 --> 00:00:30.750
-package source. Choose Install
-to review the transaction.
+00:00:26.982 --> 00:00:30.332
+When you're ready, choose Install
+to see what would change.
 
-00:00:30.750 --> 00:00:35.343
-This terminal is a simulation. On
-your machine, review dependencies
+00:00:30.917 --> 00:00:33.687
+This is a practice run. On your machine,
 
-00:00:35.343 --> 00:00:39.667
-and download size. Type N at the
-confirmation prompt to cancel.
+00:00:33.687 --> 00:00:36.847
+read the package list
+and check the download size.
 
-00:00:39.667 --> 00:00:43.417
-After the process ends, close
-the terminal. The Installed
+00:00:36.847 --> 00:00:40.239
+At the confirmation prompt,
+I'll type N to cancel.
 
-00:00:43.417 --> 00:00:47.167
-filter shows supported packages
-already on your computer.
+00:00:40.833 --> 00:00:43.743
+Once the command finishes,
+close the terminal.
 
-00:00:47.167 --> 00:00:51.185
-Open an installed listing to
-find Remove. Review the proposed
+00:00:43.743 --> 00:00:46.193
+Clear the search, then choose Installed.
 
-00:00:51.185 --> 00:00:55.333
-changes before proceeding. Some
-apps also offer an Open button.
+00:00:46.193 --> 00:00:49.621
+Here are the apps this Store
+recognizes on your system.
 
-00:00:55.333 --> 00:00:58.851
-Press Control 2 for built-in
-plugins. These ship
+00:00:50.208 --> 00:00:53.168
+Open an installed app
+and you'll see Remove.
 
-00:00:58.851 --> 00:01:02.583
-with Omarchy. Select a
-plugin to read what it does.
+00:00:53.168 --> 00:00:56.148
+That gives you another chance
+to review the changes.
 
-00:01:02.583 --> 00:01:06.815
-Manage opens the Omarchy
-plugin menu. Locally installed
+00:00:56.148 --> 00:00:58.433
+I'll leave Firefox installed.
 
-00:01:06.815 --> 00:01:10.292
-user plugins may also
-offer Update or Remove.
+00:00:59.000 --> 00:01:02.500
+Now let's try plugins.
+Control two takes you straight
 
-00:01:10.292 --> 00:01:14.679
-Control 4 shows community plugins
-with verified snapshots. A check
+00:01:02.500 --> 00:01:05.609
+to the built-in collection.
+These come with Omarchy.
 
-00:01:14.679 --> 00:01:19.000
-applies to a particular revision,
-and the latest code can differ.
+00:01:06.208 --> 00:01:08.588
+Take Active window, for example.
 
-00:01:19.000 --> 00:01:22.162
-Read the listing and inspect
-the linked source before
+00:01:08.588 --> 00:01:11.868
+Its job is to show the title
+of the current window.
 
-00:01:22.162 --> 00:01:25.500
-installing. Plugins run with
-your account’s permissions.
+00:01:11.868 --> 00:01:14.563
+Choose Manage to open the plugin menu.
 
-00:01:25.500 --> 00:01:29.468
-Unverified is a separate community
-filter. If you cannot assess
+00:01:15.125 --> 00:01:17.875
+Control four opens
+the community collection.
 
-00:01:29.468 --> 00:01:33.250
-the code, skip installation and
-use the built-in collection.
+00:01:17.875 --> 00:01:19.755
+Notice the word “snapshot”.
 
-00:01:33.250 --> 00:01:37.420
-Press Control 3 for community
-themes. Search by name or browse
+00:01:19.755 --> 00:01:23.243
+The check applies to one
+particular version of the code.
 
-00:01:37.420 --> 00:01:41.458
-the previews. The swatches are
-sampled from each screenshot.
+00:01:23.833 --> 00:01:27.403
+Here's why that matters.
+The latest version can change,
 
-00:01:41.458 --> 00:01:45.679
-Review the repository before
-choosing Add theme. Adding downloads
+00:01:27.403 --> 00:01:29.583
+and plugins run with your permissions.
 
-00:01:45.679 --> 00:01:49.708
-the theme. Switch to Appearance
-to preview it before applying.
+00:01:29.583 --> 00:01:32.846
+Use View source to check what
+you're about to install.
 
-00:01:49.708 --> 00:01:53.272
-Control zero returns to
-Discover. Click Settings in
+00:01:33.417 --> 00:01:37.967
+Unverified plugins have their own filter.
+If you're unsure about one,
 
-00:01:53.272 --> 00:01:57.042
-the upper left to return to
-the section you came from.
+00:01:37.967 --> 00:01:41.266
+it's fine to skip it and stick
+with the built-in options.
+
+00:01:41.833 --> 00:01:44.513
+For a new desktop look,
+press Control three.
+
+00:01:44.513 --> 00:01:47.483
+The little color strips
+come from the screenshots,
+
+00:01:47.483 --> 00:01:49.820
+so you can compare palettes at a glance.
+
+00:01:50.417 --> 00:01:53.237
+Found one you like?
+Check the source first.
+
+00:01:53.237 --> 00:01:55.167
+Add theme downloads a copy.
+
+00:01:55.167 --> 00:01:58.679
+You can preview it in Appearance
+before you decide to apply it.
+
+00:01:59.250 --> 00:02:01.760
+Control zero brings us back to Discover.
+
+00:02:01.760 --> 00:02:05.554
+To leave the Store,
+click Settings in the top left corner.

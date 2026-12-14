@@ -1,104 +1,118 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:04.080
-Start in an up-to-date Omarchy
-terminal. Copy the dependency
+00:00:00.458 --> 00:00:02.718
+Let's get Omarchy Settings running.
 
-00:00:04.080 --> 00:00:07.625
-command from the README and
-review the package list.
+00:00:02.718 --> 00:00:06.638
+Open a terminal and copy this first
+command from the transcript.
 
-00:00:07.625 --> 00:00:10.231
-Clone the project, enter its folder,
+00:00:06.638 --> 00:00:09.796
+It installs the tools we'll
+need to build the app.
 
-00:00:10.231 --> 00:00:13.542
-and run the build script
-as your regular user.
+00:00:10.542 --> 00:00:14.342
+Now grab the project from GitHub.
+Once it's downloaded,
 
-00:00:13.542 --> 00:00:17.403
-Run the new binary before
-installing. This is the real app,
+00:00:14.342 --> 00:00:17.082
+go into the new folder
+and run the build script.
 
-00:00:17.403 --> 00:00:20.750
-so changing a setting here
-can affect your desktop.
+00:00:17.082 --> 00:00:19.056
+This part can take a minute.
 
-00:00:20.750 --> 00:00:24.458
-Close the test window.
-Install to your local folder,
+00:00:19.792 --> 00:00:22.162
+Let's try it out before we install it.
 
-00:00:24.458 --> 00:00:28.167
-then press Super and Space
-to find Omarchy Settings.
+00:00:22.162 --> 00:00:24.312
+This command opens the full app,
 
-00:00:28.167 --> 00:00:31.456
-On Overview, the round
-icon toggles a control.
+00:00:24.312 --> 00:00:28.079
+so any settings you change here
+can already affect your desktop.
 
-00:00:31.456 --> 00:00:35.375
-The label beside it opens
-that control’s full settings.
+00:00:28.833 --> 00:00:32.563
+Looks good? Close that window
+and run the install command.
 
-00:00:35.375 --> 00:00:39.205
-Click the moon to silence
-notifications. The status below
+00:00:32.563 --> 00:00:36.939
+Now press Super and Space together,
+and search for Omarchy Settings.
 
-00:00:39.205 --> 00:00:43.167
-Focus changes to On. Click again
-when you want alerts back.
+00:00:37.667 --> 00:00:40.037
+Here's a shortcut that's easy to miss.
 
-00:00:43.167 --> 00:00:46.694
-Drag Display to set
-brightness. Sound works the
+00:00:40.037 --> 00:00:42.267
+See the little moon next to Focus?
 
-00:00:46.694 --> 00:00:50.000
-same way, and the speaker
-icon toggles mute.
+00:00:42.267 --> 00:00:45.125
+The icon and the label
+do two different things.
 
-00:00:50.000 --> 00:00:53.693
-Switching off Wi-Fi could
-disconnect you. Read the warning,
+00:00:45.708 --> 00:00:48.288
+I'll click the moon. See how it lights up?
 
-00:00:53.693 --> 00:00:56.708
-then press Escape to leave
-the connection alone.
+00:00:48.288 --> 00:00:52.628
+Notifications are quiet now.
+If I click the word Focus instead,
 
-00:00:56.708 --> 00:01:00.413
-Press Control F to browse all
-settings. Start typing to
+00:00:52.628 --> 00:00:55.576
+I can get to the rest
+of the notification settings.
 
-00:01:00.413 --> 00:01:04.250
-narrow the list, even if you
-don’t know the section name.
+00:00:56.167 --> 00:00:58.217
+Let's bring the brightness down a little.
 
-00:01:04.250 --> 00:01:07.529
-Try the word natural to
-find touchpad scrolling.
+00:00:58.217 --> 00:01:00.827
+Drag the Display slider to the left.
 
-00:01:07.529 --> 00:01:10.875
-Use the arrow keys to
-choose the matching result.
+00:01:00.827 --> 00:01:05.259
+Sound works the same way,
+and the speaker icon is your mute button.
 
-00:01:10.875 --> 00:01:13.652
-Press Enter to jump to
-the setting. Check its
+00:01:05.833 --> 00:01:08.483
+What if I hit the Wi-Fi icon by mistake?
 
-00:01:13.652 --> 00:01:16.792
-current state before deciding
-whether to switch it.
+00:01:08.483 --> 00:01:12.661
+I get a warning first.
+I'll press Escape so we stay connected.
 
-00:01:16.792 --> 00:01:20.233
-After connecting hardware,
-refresh with Control R.
+00:01:13.250 --> 00:01:16.440
+Now, say you want to change
+the way your touchpad scrolls,
 
-00:01:20.233 --> 00:01:24.417
-Available controls depend on the
-devices your system detects.
+00:01:16.440 --> 00:01:19.678
+but you're not sure where
+to look. Press Control F.
 
-00:01:24.417 --> 00:01:29.016
-Press F1 for shortcuts. Escape
-closes this reference. You can
+00:01:20.250 --> 00:01:24.180
+Just type “natural”. There's
+Natural scrolling, right at the top.
 
-00:01:29.016 --> 00:01:33.542
-move between sections with
-Control and the up or down arrow.
+00:01:24.180 --> 00:01:26.906
+The line underneath
+tells us where it lives.
+
+00:01:27.500 --> 00:01:31.470
+Hit Enter, and we're right there.
+Notice the switch is still on.
+
+00:01:31.470 --> 00:01:34.277
+Search takes you to the control
+without changing it.
+
+00:01:34.875 --> 00:01:38.265
+If you've just plugged something in
+and it hasn't shown up yet,
+
+00:01:38.265 --> 00:01:40.839
+try Control R to refresh the page.
+
+00:01:41.417 --> 00:01:45.607
+One last shortcut. Press F1
+whenever you need this list.
+
+00:01:45.607 --> 00:01:50.092
+You can use Control and the up
+or down arrow to move between sections.
