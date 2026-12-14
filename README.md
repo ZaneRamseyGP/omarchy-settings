@@ -6,11 +6,13 @@ A community-built settings app for [Omarchy](https://omarchy.org/). Find desktop
 
 This is an independent project. It was tested on Omarchy 4.6.1 with Hyprland. Hardware support and available controls depend on your session. The interface includes English, Danish, and Arabic.
 
-[Install](#install) · [Video tutorials](docs/tutorials/README.md) · [First steps](#first-steps) · [Interface style](#interface-style) · [Glass style](#glass-style) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
+[Install](#install) · [Video tutorials](https://zaneramseygp.github.io/omarchy-settings/) · [First steps](#first-steps) · [Interface style](#interface-style) · [Glass style](#glass-style) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
 
-**[Watch the six video tutorials](docs/tutorials/README.md)** · 10 min 31 sec
+**[Watch the six tutorials in your browser](https://zaneramseygp.github.io/omarchy-settings/)** · 10 min 31 sec
 
-Start with [setup and quick controls](https://github.com/ZaneRamseyGP/omarchy-settings/raw/refs/heads/main/docs/tutorials/01-getting-started.mp4), jump to [themes and glass](https://github.com/ZaneRamseyGP/omarchy-settings/raw/refs/heads/main/docs/tutorials/02-appearance.mp4), or [tour the Store](https://github.com/ZaneRamseyGP/omarchy-settings/raw/refs/heads/main/docs/tutorials/05-store.mp4). Each video includes narration and chapter markers. The [offline player](docs/tutorials/README.md#search-all-83-steps-offline) lets you search all 83 steps.
+Start with [setup and quick controls](https://zaneramseygp.github.io/omarchy-settings/#01-getting-started), [customize themes and glass](https://zaneramseygp.github.io/omarchy-settings/#02-appearance), or [tour the Store](https://zaneramseygp.github.io/omarchy-settings/#05-store). The player includes English captions and search across 83 steps.
+
+[Transcripts and chapter list](docs/tutorials/README.md) · [Download the offline player and all six videos](https://github.com/ZaneRamseyGP/omarchy-settings/archive/refs/heads/gh-pages.zip)
 
 ## Install
 

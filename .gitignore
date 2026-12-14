@@ -1,1 +1,5 @@
 /build/
+
+# Optional local copy of the tutorial player from gh-pages
+/docs/tutorials/*.mp4
+/docs/tutorials/index.html

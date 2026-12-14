@@ -1,6 +1,6 @@
 # Setup and quick controls
 
-[Watch the video](https://github.com/ZaneRamseyGP/omarchy-settings/raw/refs/heads/main/docs/tutorials/01-getting-started.mp4) · [All tutorials](README.md)
+[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#01-getting-started) · [All tutorials](README.md)
 
 Commands assume the directory where you want to clone the repository. Only the dependency installation requires administrator privileges.
 

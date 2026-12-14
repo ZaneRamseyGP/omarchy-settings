@@ -1,6 +1,6 @@
 # The Omarchy Store
 
-[Watch the video](https://github.com/ZaneRamseyGP/omarchy-settings/raw/refs/heads/main/docs/tutorials/05-store.mp4) · [All tutorials](README.md)
+[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#05-store) · [All tutorials](README.md)
 
 ## 00:00 · Discover
 

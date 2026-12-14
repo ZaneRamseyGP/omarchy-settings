@@ -1,6 +1,6 @@
 # System tools and command line
 
-[Watch the video](https://github.com/ZaneRamseyGP/omarchy-settings/raw/refs/heads/main/docs/tutorials/06-system.mp4) · [All tutorials](README.md)
+[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#06-system) · [All tutorials](README.md)
 
 ## 00:00 · Default apps
 

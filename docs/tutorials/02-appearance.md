@@ -1,6 +1,6 @@
 # Layouts, themes and glass
 
-[Watch the video](https://github.com/ZaneRamseyGP/omarchy-settings/raw/refs/heads/main/docs/tutorials/02-appearance.mp4) · [All tutorials](README.md)
+[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#02-appearance) · [All tutorials](README.md)
 
 ## 00:00 · Appearance
 
