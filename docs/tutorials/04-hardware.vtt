@@ -1,105 +1,146 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:03.741
-Choose Network to join Wi-Fi
-or switch connections.
+00:00:00.458 --> 00:00:02.408
+Let's connect to Wi-Fi. In Network,
 
-00:00:03.741 --> 00:00:07.625
-Saved connections lets you
-reuse an existing profile.
+00:00:02.408 --> 00:00:05.778
+choose Available networks
+to join a new one.
 
-00:00:07.625 --> 00:00:11.525
-Open DNS provider to see the
-available choices. Changing
+00:00:05.778 --> 00:00:09.378
+If you've connected before,
+look under Saved connections.
 
-00:00:11.525 --> 00:00:16.042
-providers may interrupt connections,
-so cancel if you are unsure.
+00:00:09.958 --> 00:00:13.558
+If you need to change your DNS
+provider, here's the list.
 
-00:00:16.042 --> 00:00:20.061
-Pair a new device here. For paired
-headphones, check the connection
+00:00:13.558 --> 00:00:16.218
+Switching can interrupt
+an active connection,
 
-00:00:20.061 --> 00:00:23.667
-switch. Printer queues and the
-default printer appear below.
+00:00:16.218 --> 00:00:18.465
+so I'll leave mine alone for now.
 
-00:00:23.667 --> 00:00:27.168
-Find the correct display by
-its connector and model.
+00:00:19.042 --> 00:00:22.522
+For wireless headphones,
+open Bluetooth and printers.
 
-00:00:27.168 --> 00:00:31.792
-Each output has its own resolution,
-refresh rate, scale and rotation.
+00:00:22.522 --> 00:00:25.642
+Already paired?
+Check the switch next to their name.
 
-00:00:31.792 --> 00:00:35.381
-Display changes persist and
-have no automatic rollback.
+00:00:25.642 --> 00:00:28.725
+Otherwise, start
+with the pairing option below.
 
-00:00:35.381 --> 00:00:39.292
-Check that your monitor supports
-the mode before confirming.
+00:00:29.292 --> 00:00:33.052
+When you have two screens,
+it's easy to adjust the wrong one.
 
-00:00:39.292 --> 00:00:42.824
-Brightness adjusts the backlight
-on supported displays.
+00:00:33.052 --> 00:00:37.614
+Check the connector and the model
+at the top of each display section first.
 
-00:00:42.824 --> 00:00:46.042
-Use Display controls for
-the native monitor panel.
+00:00:38.208 --> 00:00:39.968
+Open the resolution menu.
 
-00:00:46.042 --> 00:00:49.040
-To route sound, start
-with the output device.
+00:00:39.968 --> 00:00:43.128
+Each choice pairs a resolution
+with a refresh rate.
 
-00:00:49.040 --> 00:00:52.625
-Choosing headphones here sets
-the default destination.
+00:00:43.128 --> 00:00:45.858
+Only choose a mode your display supports.
 
-00:00:52.625 --> 00:00:56.465
-Review the list and select
-your device. If it is missing,
+00:00:45.858 --> 00:00:49.059
+There's no automatic countdown
+to switch it back.
 
-00:00:56.465 --> 00:00:59.708
-connect it first and press
-Control R to refresh.
+00:00:49.625 --> 00:00:51.345
+Just want to dim the screen?
 
-00:00:59.708 --> 00:01:03.170
-Set microphone volume in the
-input section. Use the mute
+00:00:51.345 --> 00:00:54.125
+Leave the resolution alone
+and use Brightness.
 
-00:01:03.170 --> 00:01:06.875
-switch to silence the microphone
-without changing its level.
+00:00:54.125 --> 00:00:57.427
+You'll see that slider
+if Settings detects a backlight.
 
-00:01:06.875 --> 00:01:10.223
-Key repeat rate controls
-how quickly letters repeat.
+00:00:58.000 --> 00:01:01.190
+Here's a common one.
+Your headphones are connected,
 
-00:01:10.223 --> 00:01:14.708
-Repeat delay controls how long you
-hold a key before repeating starts.
+00:01:01.190 --> 00:01:03.820
+but the sound's still
+coming out of the speakers.
 
-00:01:14.708 --> 00:01:19.238
-Scroll down for pointer sensitivity,
-natural scrolling and tap to click.
+00:01:03.820 --> 00:01:06.587
+Open Sound and check the output device.
 
-00:01:19.238 --> 00:01:23.208
-Keep another pointing device ready
-before disabling a touchpad.
+00:01:07.167 --> 00:01:11.237
+I'll open that list. There's Headphones,
+just below the speakers.
 
-00:01:23.208 --> 00:01:26.319
-Use Stay awake during a
-presentation. Switch it
+00:01:11.237 --> 00:01:13.307
+Select it to make it the default.
 
-00:01:26.319 --> 00:01:29.625
-off afterwards so normal
-idle behavior can resume.
+00:01:13.307 --> 00:01:16.438
+If it's missing, reconnect
+and press Control R.
 
-00:01:29.625 --> 00:01:34.234
-Choose a power profile for your
-workload. Available modes depend
+00:01:17.000 --> 00:01:20.480
+For a quieter microphone,
+use the slider under Input.
 
-00:01:34.234 --> 00:01:38.417
-on your hardware. Escape closes
-the list without a change.
+00:01:20.480 --> 00:01:22.860
+If you just need a moment of silence,
+
+00:01:22.860 --> 00:01:25.625
+the mute switch keeps
+your level where it was.
+
+00:01:26.208 --> 00:01:29.728
+Ever hold a key a fraction too
+long and get three letters?
+
+00:01:29.728 --> 00:01:31.438
+Try a longer repeat delay.
+
+00:01:31.438 --> 00:01:35.513
+The repeat rate controls how fast
+the letters appear after that.
+
+00:01:36.083 --> 00:01:38.163
+Scroll down to Mouse and touch.
+
+00:01:38.163 --> 00:01:40.893
+You can reverse the scrolling
+direction here,
+
+00:01:40.893 --> 00:01:44.921
+or turn off tap to click if you keep
+selecting things by accident.
+
+00:01:45.500 --> 00:01:48.780
+Giving a presentation?
+Open Power and battery,
+
+00:01:48.780 --> 00:01:51.960
+then turn on Stay awake.
+It pauses automatic locking,
+
+00:01:51.960 --> 00:01:54.894
+so remember to switch it off
+when you're done.
+
+00:01:55.458 --> 00:01:58.328
+Unplugging for the day?
+Check Power profile.
+
+00:01:58.328 --> 00:02:00.848
+If your laptop offers a power saver,
+
+00:02:00.848 --> 00:02:03.689
+you can choose it here
+and go back to Balanced later.

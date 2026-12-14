@@ -1,63 +1,63 @@
 # The Omarchy Store
 
-[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#05-store) · [All tutorials](README.md)
+[Watch the video](https://zaneramseygp.github.io/omarchy-settings/#05-store) · [All tutorials](README.md)
 
-## 00:00 · Discover
+## 00:00 · Explore the Store
 
-Open Store at the bottom of the sidebar. Discover brings together featured apps, plugin collections and themes.
+Let's find a video player, then take a look at plugins and themes. Open the Store at the bottom of the sidebar.
 
-## 00:07 · Ctrl + 1
+## 00:07 · Browse apps
 
-Press Control 1 for Apps. Filter by category, or choose a repository. The source label tells you where the package comes from.
+Press Control one to open Apps. You can narrow the list by category, or use these filters to see which repository supplies a package.
 
-## 00:16 · Ctrl + L
+## 00:16 · Find VLC
 
-Press Control L and search for VLC. Results come from the supported apps available in your package databases.
+I already know what I'm looking for, so I'll press Control L and type VLC. There's the media player.
 
-## 00:23 · App details
+## 00:23 · Check the listing
 
-Open the listing to check the description, version and package source. Choose Install to review the transaction.
+Open the listing and check the package name and source. When you're ready, choose Install to see what would change.
 
-## 00:30 · Transaction preview
+## 00:30 · Review before installing
 
-This terminal is a simulation. On your machine, review dependencies and download size. Type N at the confirmation prompt to cancel.
+This is a practice run. On your machine, read the package list and check the download size. At the confirmation prompt, I'll type N to cancel.
 
-## 00:39 · Installed apps
+## 00:40 · What's installed?
 
-After the process ends, close the terminal. The Installed filter shows supported packages already on your computer.
+Once the command finishes, close the terminal. Clear the search, then choose Installed. Here are the apps this Store recognizes on your system.
 
-## 00:47 · Removal
+## 00:49 · Remove an app
 
-Open an installed listing to find Remove. Review the proposed changes before proceeding. Some apps also offer an Open button.
+Open an installed app and you'll see Remove. That gives you another chance to review the changes. I'll leave Firefox installed.
 
-## 00:55 · Ctrl + 2
+## 00:58 · Built-in plugins
 
-Press Control 2 for built-in plugins. These ship with Omarchy. Select a plugin to read what it does.
+Now let's try plugins. Control two takes you straight to the built-in collection. These come with Omarchy.
 
-## 01:02 · Manage a plugin
+## 01:05 · Manage a plugin
 
-Manage opens the Omarchy plugin menu. Locally installed user plugins may also offer Update or Remove.
+Take Active window, for example. Its job is to show the title of the current window. Choose Manage to open the plugin menu.
 
-## 01:10 · Ctrl + 4
+## 01:14 · Verified snapshots
 
-Control 4 shows community plugins with verified snapshots. A check applies to a particular revision, and the latest code can differ.
+Control four opens the community collection. Notice the word “snapshot”. The check applies to one particular version of the code.
 
-## 01:19 · Inspect the source
+## 01:23 · Check the source
 
-Read the listing and inspect the linked source before installing. Plugins run with your account’s permissions.
+Here's why that matters. The latest version can change, and plugins run with your permissions. Use View source to check what you're about to install.
 
-## 01:25 · Unverified listings
+## 01:33 · Unverified plugins
 
-Unverified is a separate community filter. If you cannot assess the code, skip installation and use the built-in collection.
+Unverified plugins have their own filter. If you're unsure about one, it's fine to skip it and stick with the built-in options.
 
-## 01:33 · Ctrl + 3
+## 01:41 · Community themes
 
-Press Control 3 for community themes. Search by name or browse the previews. The swatches are sampled from each screenshot.
+For a new desktop look, press Control three. The little color strips come from the screenshots, so you can compare palettes at a glance.
 
-## 01:41 · Add a theme
+## 01:50 · Add a theme
 
-Review the repository before choosing Add theme. Adding downloads the theme. Switch to Appearance to preview it before applying.
+Found one you like? Check the source first. Add theme downloads a copy. You can preview it in Appearance before you decide to apply it.
 
-## 01:49 · Ctrl + 0
+## 01:59 · Back to Settings
 
-Control zero returns to Discover. Click Settings in the upper left to return to the section you came from.
+Control zero brings us back to Discover. To leave the Store, click Settings in the top left corner.

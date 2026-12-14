@@ -1,71 +1,71 @@
 # Layouts, themes and glass
 
-[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#02-appearance) · [All tutorials](README.md)
+[Watch the video](https://zaneramseygp.github.io/omarchy-settings/#02-appearance) · [All tutorials](README.md)
 
-## 00:00 · Appearance
+## 00:00 · Layout or theme?
 
-Open Appearance. The four layouts change Settings and its Store. The desktop theme lives in the gallery below.
+Let's give Settings a different feel. In Appearance, the top row changes the layout of the app itself. The gallery below changes your desktop theme.
 
-## 00:07 · Editorial
+## 00:10 · Editorial
 
-Choose Editorial for serif headings and text navigation. It takes effect immediately.
+Watch the sidebar as I switch to Editorial. The icons give way to text, and there's a little more room to read.
 
-## 00:13 · Urban
+## 00:17 · Urban
 
-Urban fits more controls into the same space with a narrow sidebar and compact rows.
+If you're working on a smaller screen, try Urban. The rows are tighter, so you can see more at once.
 
-## 00:19 · Victorian
+## 00:24 · Victorian
 
-Victorian brings in brass accents, framed panels and centered section headings. Try the layouts with or without glass.
+And here's Victorian. Notice the gold outlines and the lettering. All three layouts keep the same controls in reach.
 
-## 00:27 · Theme preview
+## 00:32 · Preview a theme
 
-Back in Everyday, select a theme thumbnail. Preview the colors across the window before choosing Apply theme.
+I'll go back to Everyday and try a different theme. See how the whole window changes color? The rest of my desktop is untouched until I choose Apply theme.
 
-## 00:34 · Ctrl + T
+## 00:42 · Browse the library
 
-Escape cancels the preview. Press Control T to expand the library, then use the filter or search by name.
+Let's cancel that preview with Escape. Control T opens the full collection, so we can look for something lighter.
 
-## 00:42 · Find a light theme
+## 00:50 · Find a light theme
 
-Search for Latte and select its card. Compare the light palette, then cancel to keep your current desktop.
+I'll type “latte” and select the thumbnail. That gives us a light background. I can keep it with Apply theme, or use the little cross to go back.
 
-## 00:49 · Ctrl + B
+## 00:59 · Wallpapers
 
-Control B switches to wallpapers. These images come from your current theme and personal background collection.
+Want a different picture without changing your colors? Press Control B. Here are the wallpapers for the current theme.
 
-## 00:55 · Preview a wallpaper
+## 01:06 · Compare pictures
 
-Step through images with Control and the arrow keys. Apply keeps the selected wallpaper. Escape discards the preview.
+Hold Control and tap the right arrow to try the next one. You can go back with the left arrow. I'll cancel this one with Escape.
 
-## 01:03 · Ctrl + M
+## 01:14 · Manage appearance
 
-Open Manage for background files, video options and theme maintenance. Review the action before installing from a URL.
+If you'd rather use your own image, press Control M. This is where you'll find your background folder and the video wallpaper options.
 
-## 01:12 · Ctrl + G
+## 01:23 · Glass panels
 
-Press Control G from Settings. Check Glass panels to see your changes throughout the window while you work.
+Now for the glass. Control G opens this editor. Turn on Glass panels, and watch the window behind the preview.
 
-## 01:19 · Choose a material
+## 01:31 · Test the contrast
 
-Try Frosted to soften the background. Adjust blur and transparency separately, and drag the sample across light and dark areas.
+I'll start with Frosted. Drag the sample across the picture. If the icons get lost over a bright spot, try more blur or less transparency.
 
-## 01:27 · Finishes
+## 01:41 · Choose a finish
 
-Finishes combine colors and reflections. Select Garnet to try a warm finish while keeping the same layout.
+Under Finishes, each card combines color and reflections. Let's try Garnet and see what happens to that frosted look.
 
-## 01:34 · Color
+## 01:50 · Match a color
 
-Choose Accent, then pick a point in the spectrum or type a six-digit hex color. Surface and rim light have separate controls.
+I like the surface, but I want to change the accent. Select Color, then Accent. Pick a shade here, or enter an exact hex code.
 
-## 01:43 · Details
+## 01:59 · Fine details
 
-Use Details for edge thickness, dispersion and shadow. On compatible systems, matching desktop blur can reload Hyprland.
+Details is where you can soften the edges or dial back the rainbow effect. That's the slider called Color dispersion.
 
-## 01:51 · Keep or discard
+## 02:07 · Save or cancel
 
-Apply saves your recipe. Reset followed by Apply restores the defaults. Press Escape to discard the entire preview.
+Happy with it? Choose Apply. If you'd like to start over, choose Reset first. I'll press Escape to discard my preview.
 
-## 01:59 · Back to Everyday
+## 02:15 · What changed?
 
-We canceled this preview. The original layout and desktop are still in place.
+And we're back to the original look. You can experiment with glass without giving up your favorite layout.

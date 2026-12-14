@@ -1,51 +1,51 @@
 # Desktop and motion
 
-[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#03-desktop) · [All tutorials](README.md)
+[Watch the video](https://zaneramseygp.github.io/omarchy-settings/#03-desktop) · [All tutorials](README.md)
 
 ## 00:00 · Bar and dock
 
-Open Bar and dock. The highlighted diagram marks the current edge. Selecting another diagram moves the bar.
+Let's move around the desktop, starting with the bar. The highlighted picture shows where it sits right now. To move it, pick another edge.
 
-## 00:07 · Clock format
+## 00:09 · Clock format
 
-Open Clock format and compare the time examples. Use Escape to leave the current format unchanged.
+Prefer a twelve-hour clock? Open Clock format. These are examples of how the time will actually look on your bar.
 
-## 00:14 · Dock behavior
+## 00:16 · Dock behavior
 
-Choose when the dock appears. Check its position and background here, or open Shell plugins to manage widgets.
+I'll leave mine as it is. Down here, you can choose a spot for the dock, then decide when you want it to appear.
 
-## 00:21 · Workspace layout
+## 00:24 · Workspace layout
 
-In Windows, compare tiling, floating and scrolling. Your choice applies to empty workspaces.
+Now open Windows. Tiling divides the space for you. Floating lets you place windows freely. And scrolling gives you a row to move through.
 
-## 00:28 · Corner preview
+## 00:33 · Try different corners
 
-Hover over Sharp and watch the corners in the previews. A click commits the change. Narrow windows use menus instead.
+Here's a handy trick. Hover over Sharp, and look at the corners in those little previews. They change before you click.
 
-## 00:36 · Opacity
+## 00:41 · Window opacity
 
-Preview Glassy to see the wallpaper through a window. This changes desktop window opacity separately from the Settings layout.
+You can do the same thing with opacity. Watch what happens when I move over Glassy. A little more of the wallpaper comes through.
 
-## 00:44 · Motion profiles
+## 00:49 · Motion profiles
 
-Choose Drift for sliding transitions, Quiet for short fades, or Liquid for fluid motion. Original restores the original transitions.
+Further down, you'll find Motion. Try Drift if you like a slide between pages, or Quiet if you'd prefer a quick fade.
 
-## 00:53 · Shared motion
+## 00:57 · Shared motion
 
-Read the sharing note. If Control Center is linked, switching profiles may reload Hyprland. Review the confirmation first.
+Before you choose a profile, read the note above it. On this setup, it only affects Settings. If Control Center is linked, it can change desktop transitions too.
 
-## 01:01 · Reduce motion
+## 01:08 · Reduce motion
 
-For less movement, open Accessibility and turn on Reduce motion. It takes priority over your chosen motion profile.
+If all that movement gets distracting, go to Accessibility. Reduce motion takes priority, whichever profile you've picked.
 
-## 01:09 · Reading size
+## 01:17 · Reading size
 
-Use Text size to make the desktop easier to read. Check the current size before selecting a replacement.
+You can make text larger here, too. Open Text size and find the check mark. That's your current size. Try going up one step at a time.
 
-## 01:16 · Notifications
+## 01:26 · Notifications
 
-In Notifications, Do not disturb is the same control as Focus on Overview. Below it you can review history and reminders.
+Remember the moon on the Overview page? Here in Notifications, it's called Do not disturb. Just below it, you'll find your history and reminders.
 
-## 01:25 · Edit appearance files
+## 01:37 · Advanced settings
 
-The advanced appearance editor opens your local configuration. Review the file before saving. Cancel to leave it untouched.
+One more place worth knowing about. At the bottom of Windows, you can edit the appearance file directly. If you're just looking around, use Cancel to leave it alone.

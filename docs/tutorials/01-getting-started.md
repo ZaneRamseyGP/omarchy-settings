@@ -1,77 +1,75 @@
 # Setup and quick controls
 
-[Watch in your browser](https://zaneramseygp.github.io/omarchy-settings/#01-getting-started) · [All tutorials](README.md)
+[Watch the video](https://zaneramseygp.github.io/omarchy-settings/#01-getting-started) · [All tutorials](README.md)
 
-Commands assume the directory where you want to clone the repository. Only the dependency installation requires administrator privileges.
+## 00:00 · Before you start
 
-## 00:00 · Build dependencies
+Let's get Omarchy Settings running. Open a terminal and copy this first command from the transcript. It installs the tools we'll need to build the app.
 
-Start in an up-to-date Omarchy terminal. Copy the dependency command from the README and review the package list.
-
-```sh
+~~~sh
 sudo pacman -S --needed git curl libvterm lua base-devel cmake \
     qt6-base qt6-declarative qt6-shadertools qt6-svg \
     qt6-imageformats qt6-wayland python
-```
+~~~
 
-## 00:07 · Download and build
+## 00:10 · Build Settings
 
-Clone the project, enter its folder, and run the build script as your regular user.
+Now grab the project from GitHub. Once it's downloaded, go into the new folder and run the build script. This part can take a minute.
 
-```sh
+~~~sh
 git clone https://github.com/ZaneRamseyGP/omarchy-settings.git
 cd omarchy-settings
 bin/build
-```
+~~~
 
-## 00:13 · Try it locally
+## 00:19 · Test the build
 
-Run the new binary before installing. This is the real app, so changing a setting here can affect your desktop.
+Let's try it out before we install it. This command opens the full app, so any settings you change here can already affect your desktop.
 
-```sh
+~~~sh
 ./build/omaset open
-```
+~~~
 
-## 00:20 · Install for your account
+## 00:28 · Install and launch
 
-Close the test window. Install to your local folder, then press Super and Space to find Omarchy Settings.
+Looks good? Close that window and run the install command. Now press Super and Space together, and search for Omarchy Settings.
 
-```sh
+~~~sh
 cmake --install build --prefix "$HOME/.local"
-```
+~~~
 
-## 00:28 · Quick controls
+## 00:37 · Two ways to click
 
-On Overview, the round icon toggles a control. The label beside it opens that control’s full settings.
+Here's a shortcut that's easy to miss. See the little moon next to Focus? The icon and the label do two different things.
 
-## 00:35 · Focus mode
+## 00:45 · Silence notifications
 
-Click the moon to silence notifications. The status below Focus changes to On. Click again when you want alerts back.
+I'll click the moon. See how it lights up? Notifications are quiet now. If I click the word Focus instead, I can get to the rest of the notification settings.
 
-## 00:43 · Brightness and sound
+## 00:55 · Set the brightness
 
-Drag Display to set brightness. Sound works the same way, and the speaker icon toggles mute.
+Let's bring the brightness down a little. Drag the Display slider to the left. Sound works the same way, and the speaker icon is your mute button.
 
-## 00:50 · Connection warnings
+## 01:05 · Keep your connection
 
-Switching off Wi-Fi could disconnect you. Read the warning, then press Escape to leave the connection alone.
+What if I hit the Wi-Fi icon by mistake? I get a warning first. I'll press Escape so we stay connected.
 
-## 00:56 · Ctrl + F
+## 01:13 · Find a setting
 
-Press Control F to browse all settings. Start typing to narrow the list, even if you don’t know the section name.
+Now, say you want to change the way your touchpad scrolls, but you're not sure where to look. Press Control F.
 
-## 01:04 · Search by task
+## 01:20 · Search by name
 
-Try the word natural to find touchpad scrolling. Use the arrow keys to choose the matching result.
+Just type “natural”. There's Natural scrolling, right at the top. The line underneath tells us where it lives.
 
-## 01:10 · Enter
+## 01:27 · Jump to the control
 
-Press Enter to jump to the setting. Check its current state before deciding whether to switch it.
+Hit Enter, and we're right there. Notice the switch is still on. Search takes you to the control without changing it.
 
-## 01:16 · Ctrl + R
+## 01:34 · Refresh devices
 
-After connecting hardware, refresh with Control R. Available controls depend on the devices your system detects.
+If you've just plugged something in and it hasn't shown up yet, try Control R to refresh the page.
 
-## 01:24 · F1
+## 01:41 · Keyboard shortcuts
 
-Press F1 for shortcuts. Escape closes this reference. You can move between sections with Control and the up or down arrow.
+One last shortcut. Press F1 whenever you need this list. You can use Control and the up or down arrow to move between sections.

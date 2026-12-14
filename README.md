@@ -8,9 +8,9 @@ This is an independent project. It was tested on Omarchy 4.6.1 with Hyprland. Ha
 
 [Install](#install) · [Video tutorials](https://zaneramseygp.github.io/omarchy-settings/) · [First steps](#first-steps) · [Interface style](#interface-style) · [Glass style](#glass-style) · [Store](#store) · [Settings list](#what-you-can-change) · [Shortcuts](#keyboard-shortcuts) · [Update or uninstall](#update-or-uninstall) · [Troubleshooting](#troubleshooting)
 
-**[Watch the six tutorials in your browser](https://zaneramseygp.github.io/omarchy-settings/)** · 10 min 31 sec
+**[Watch the six tutorials in your browser](https://zaneramseygp.github.io/omarchy-settings/)** · 12 min 11 sec · 1080p
 
-Start with [setup and quick controls](https://zaneramseygp.github.io/omarchy-settings/#01-getting-started), [customize themes and glass](https://zaneramseygp.github.io/omarchy-settings/#02-appearance), or [tour the Store](https://zaneramseygp.github.io/omarchy-settings/#05-store). The player includes English captions and search across 83 steps.
+Start with [setup and quick controls](https://zaneramseygp.github.io/omarchy-settings/#01-getting-started), [customize themes and glass](https://zaneramseygp.github.io/omarchy-settings/#02-appearance), or [tour the Store](https://zaneramseygp.github.io/omarchy-settings/#05-store). Search all 83 steps, turn on English captions or adjust the playback speed.
 
 [Transcripts and chapter list](docs/tutorials/README.md) · [Download the offline player and all six videos](https://github.com/ZaneRamseyGP/omarchy-settings/archive/refs/heads/gh-pages.zip)
 

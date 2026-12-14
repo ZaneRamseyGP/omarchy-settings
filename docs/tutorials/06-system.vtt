@@ -1,105 +1,125 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:03.493
-In Applications, choose
-the browser, terminal
+00:00:00.458 --> 00:00:03.058
+Let's choose what opens
+when you click a link.
 
-00:00:03.493 --> 00:00:06.833
-and text editor you
-want to use by default.
+00:00:03.058 --> 00:00:06.018
+Start in Applications.
+Your default browser,
 
-00:00:06.833 --> 00:00:10.065
-Choose from supported
-browsers already installed.
+00:00:06.018 --> 00:00:08.683
+terminal and editor are
+grouped together here.
 
-00:00:10.065 --> 00:00:13.750
-If your preferred app is
-missing, check the Store first.
+00:00:09.250 --> 00:00:13.720
+Open Web browser. You'll see supported
+browsers that are already installed.
 
-00:00:13.750 --> 00:00:17.216
-Open Startup apps to inspect
-the commands that run
+00:00:13.720 --> 00:00:17.225
+If the one you want isn't here,
+check the Store first.
 
-00:00:17.216 --> 00:00:20.750
-when you sign in. Save only
-changes you understand.
+00:00:17.792 --> 00:00:22.142
+To see what opens when you sign in,
+scroll down to Startup apps.
 
-00:00:20.750 --> 00:00:25.050
-Use Privacy and security for
-account controls, lock options and
+00:00:22.142 --> 00:00:26.381
+This is a live configuration file.
+I'll close it without saving.
 
-00:00:25.050 --> 00:00:29.417
-camera settings. The available
-controls depend on your hardware.
+00:00:26.958 --> 00:00:31.348
+In Privacy and security, you'll find
+your account and sign-in options.
 
-00:00:29.417 --> 00:00:34.108
-Desktop language changes the
-interface. Regional formats control
+00:00:31.348 --> 00:00:35.087
+Camera controls appear here
+when your hardware supports them.
 
-00:00:34.108 --> 00:00:38.583
-dates, numbers and units. You
-can adjust these independently.
+00:00:35.667 --> 00:00:39.447
+Want to keep the menus in English,
+but change how dates look?
 
-00:00:38.583 --> 00:00:41.612
-Choose Time zone for the
-system clock. A system
+00:00:39.447 --> 00:00:43.910
+Leave Desktop language alone
+and open Regional formats instead.
 
-00:00:41.612 --> 00:00:45.208
-authentication prompt may
-appear when you make a change.
+00:00:44.500 --> 00:00:47.650
+If the clock is an hour off,
+check your time zone.
 
-00:00:45.208 --> 00:00:48.799
-Review disk usage in Storage.
-Select Create a system
+00:00:47.650 --> 00:00:49.470
+Choose your region and city.
 
-00:00:48.799 --> 00:00:52.458
-snapshot to read the prompt
-before making a snapshot.
+00:00:49.470 --> 00:00:52.568
+The system may ask you
+to authenticate the change.
 
-00:00:52.458 --> 00:00:56.314
-About and updates shows your
-system details. Use System
+00:00:53.167 --> 00:00:56.517
+In Storage, these bars show
+how much space you're using.
 
-00:00:56.314 --> 00:01:00.583
-monitor to check activity, or
-System updates for maintenance.
+00:00:56.517 --> 00:01:00.264
+You'll also find the option
+to create a system snapshot here.
 
-00:01:00.583 --> 00:01:04.468
-More settings lists additional
-Omarchy menus. Some actions
+00:01:00.833 --> 00:01:02.963
+Need to check which
+version you're running?
 
-00:01:04.468 --> 00:01:07.958
-open a native tool and depend
-on installed features.
+00:01:02.963 --> 00:01:07.113
+Open About and updates.
+Scroll down for system maintenance,
 
-00:01:07.958 --> 00:01:12.177
-From a terminal, list page
-identifiers, then open a section
+00:01:07.113 --> 00:01:09.885
+or open System monitor
+to see what's running.
 
-00:01:12.177 --> 00:01:15.833
-directly. This example takes
-you straight to Sound.
+00:01:10.458 --> 00:01:14.358
+If you're still looking for a particular
+tool, try More settings.
 
-00:01:15.833 --> 00:01:20.104
-Use show to read a page’s
-controls, values and choices.
+00:01:14.358 --> 00:01:18.592
+This takes you into the other
+Omarchy menus available on your machine.
 
-00:01:20.104 --> 00:01:23.917
-The glass command prints
-your saved glass recipe.
+00:01:19.167 --> 00:01:21.257
+Here's a shortcut for the terminal.
 
-00:01:23.917 --> 00:01:28.292
-Record the original value first.
-Set reflection to sixty-five,
+00:01:21.257 --> 00:01:23.907
+The first command lists the page names.
 
-00:01:28.292 --> 00:01:31.625
-then read the recipe again
-to check the result.
+00:01:23.907 --> 00:01:27.689
+Use one of those names with “open”
+to jump straight to that page.
 
-00:01:31.625 --> 00:01:36.826
-To update a source install, close
-Settings, pull the latest changes,
+00:01:28.417 --> 00:01:32.377
+To see the controls and their
+current values, use “show” instead.
 
-00:01:36.826 --> 00:01:41.500
-rebuild and reinstall. Reopen
-the app to use the new version.
+00:01:32.377 --> 00:01:35.087
+The second command prints
+your glass settings.
+
+00:01:35.087 --> 00:01:37.275
+Neither command changes anything.
+
+00:01:38.042 --> 00:01:42.062
+Let's adjust the reflections.
+Make a note of the old value first.
+
+00:01:42.062 --> 00:01:46.357
+I'll set it to sixty-five,
+then read it back to check that it stuck.
+
+00:01:47.083 --> 00:01:51.183
+To update the app, close Settings
+and go back to the project folder.
+
+00:01:51.183 --> 00:01:54.973
+Pull the latest changes,
+rebuild, and install again.
+
+00:01:54.973 --> 00:01:57.962
+That's it. You're ready
+to reopen Settings.
