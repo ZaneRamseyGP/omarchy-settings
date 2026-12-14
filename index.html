@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omarchy Settings · Video tutorials</title>
+<style>
+:root{color-scheme:dark;--ink:#ecf2ff;--muted:#aab6d1;--blue:#9dbeff;--line:#303b55}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1600px;padding:clamp(16px,3vw,48px);background:#0c111e;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,nav,button,footer{display:flex;align-items:center;gap:14px}
+header{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:32px}
+header img{height:34px}
+h1,h2,p{margin:0}h1{font-size:19px;letter-spacing:-.4px}h2{font-size:clamp(22px,2vw,32px);letter-spacing:-.7px}
+header span{margin-left:auto}small,header span,time{font:14px ui-monospace,monospace;color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(335px,29%);gap:30px}
+video{display:block;width:100%;aspect-ratio:16/9;background:#10182a;border:1px solid var(--line);border-radius:14px}
+nav{margin-top:21px;flex-wrap:wrap}nav div{margin-right:auto}
+button,input{color:inherit;font:inherit;border:1px solid var(--line);border-radius:9px;background:#151e31;padding:10px 15px}
+button{cursor:pointer;text-align:left;font-weight:550}
+input{width:100%;font-size:16px;padding:14px}
+input::placeholder{color:var(--muted)}
+button:enabled:hover,button[aria-current=true]{color:var(--blue);background:#213251}
+button:disabled{opacity:.4;cursor:auto}
+:focus-visible{outline:3px solid #86e7d3;outline-offset:-3px}
+#list{overflow:auto;max-height:clamp(460px,43vw,750px);margin-top:14px;scrollbar-width:thin}
+#list button{width:100%;border-color:transparent;background-color:transparent;font-size:15px}
+#list button:hover,#list button[aria-current=true]{background:#1a2843}
+#list button.lesson{border-top:1px solid var(--line);padding:16px 10px;font-size:16px;border-radius:0}
+.lesson small{color:var(--blue)}.lesson time{margin-left:auto}
+.step{padding:8px 14px 8px 22px}
+footer{padding-top:20px;margin-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;flex-wrap:wrap}
+a{color:var(--blue)}#info{max-width:70ch;color:var(--muted);margin-top:16px}
+@media(max-width:900px){main{grid-template-columns:100%}#list{max-height:55vh}header span{display:none}header img{height:26px}header{margin-bottom:18px;padding-bottom:16px}nav{gap:8px}nav div{width:100%}}
+</style>
+<header><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSJub25lIiBoZWlnaHQ9IjI4NSIgdmlld0JveD0iMCAwIDEyMTUgMjg1IiB3aWR0aD0iMTIxNSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjOTdiYmZmIj48cGF0aCBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Im03MjAgMTIwaC0xNXYxNWgtMTQuOTk4djE0Ljk5OWwtNjAuMDAyLjAwMXYxNS4wMDJsOTAtLjAwMnYuMDAyaC4wMDJsLS4wMDIgODkuOTk4aC0xNXYxNWgtMTN2MTVoLTE3di04OS45OThoLTQ1djkwbC00NS0uMDAydi04OS45OThoLTE0Ljk5OHYtMzBoMTQuOTk4di0xNS4wMDJoLTE0Ljk5OHYtMzAuMDAxaDE0Ljk5OHYtNzVoMTV2LTE0Ljk5N2gxNXYtMTUuMDAyaDEwNS4wMDJ6bS05MC0uMDAxaDQ1di03NC45OTdoLTQ1eiIgZmlsbC1ydWxlPSJldmVub2RkIi8+PHBhdGggY2xpcC1ydWxlPSJldmVub2RkIiBkPSJtMTA1IDMwLjAwMmgxNXYxNC45OTdoMTV2MTgwLjAwMWgtMTV2MTVoLTE1djE1LjAwMmgtNzV2LTE1LjAwMmgtMTV2LTE1aC0xNXYtMTgwLjAwMWgxNXYtMTQuOTk3aDE1di0xNS4wMDJoNzV6bS02MCAxOTQuOTk4aDQ1di0xNzkuOTk4aC00NXoiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjxwYXRoIGQ9Im0zMDAgMTVoNjB2MTVoMTV2MTQuOTk5aDE1djE4MC4wMDFoLTE1djE1aC0xNXYxNWgtMTVsLS4wMDQtMjA5Ljk5OGgtNDQuOTk0di0uMDAyaC0uMDAydjIxMC4wMDJoLTQ1di0yMTBoLTQ0Ljk5OHYxNzkuOTk3aC0uMDAydjMwLjAwM2gtMTV2LTE1LjAwMmgtMTV2LTE1aC0xNC45OTh2LTE4MC4wMDFoMTQuOTk4di0xNC45OTloMTV2LTE1aDYwdi0xNWg0NXoiLz48cGF0aCBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Im01NTUgMjI1aC0xNXYxNWgtMTV2MTVoLTE1di0xMDUuMDAxbC00NC45OTguMDAxdjEwNS4wMDJoLTQ1LjAwMnYtMTA1LjAwMmgtMTV2LTMwLjAwMWgxNXYtNzVoMTUuMDAydi0xNC45OTdoMTV2LTE1LjAwMmgxMDV6bS04OS45OTgtMTA1LjAwMWg0NC45OTh2LTc0Ljk5N2gtNDQuOTk4eiIgZmlsbC1ydWxlPSJldmVub2RkIi8+PHBhdGggZD0ibTg4NSA3NWgtMTV2MTVoLTE1djE1aC0xNXYtNTkuOTk4aC00NXYxNzkuOTk4aDQ1di01OS45OThoMTV2MTQuOTk3aDE1djE1LjAwMWgxNXYzMGgtMTV2MTVoLTE1djE1LjAwMmwtMTA1LS4wMDJ2LTIxMC4wMDFoMTQuOTk4di0xNC45OTdoMTUuMDAydi0xNS4wMDJoMTA1eiIvPjxwYXRoIGQ9Im05NjAgMTE5Ljk5OWg0NXYtMTA0Ljk5OWgxNXYxNWgxNXYxNC45OTloMTV2NzUuMDAxaDE1djE1aC0xNXY5MGgtMTV2MTVoLTE1djE1aC0xNXYtMTA1aC00NXYxMDUuMDAybC00NS0uMDAydi0xMDVoLTMwdi0xNWgxNXYtMTUuMDAxaDE1di03NWgxNXYtMTQuOTk3aDE1di0xNS4wMDJoMTV6Ii8+PHBhdGggZD0ibTExMjUgMTE5Ljk5OWg0NXYtMTA0Ljk5OWgxNXYxNWgxNXYxNWgxNXYxODBoLTE1djE1aC0xNXYxNS4wMDJsLTc1LS4wMDJ2LTE1aC0xNXYtMTVoLTE1di00NS4wMDFoMTV2LTE0Ljk5Ny0uMDAyaDMwdjYwaDQ1di03NWgtOTB2LTEwNS4wMDFoMTV2LTE0Ljk5N2gxNXYtMTUuMDAyaDE1eiIvPjwvZz48L3N2Zz4K" alt="Omarchy"><h1>Settings tutorials</h1><span>6 videos · 83 steps</span></header>
+<main>
+<section>
+  <video controls playsinline preload="metadata" aria-label="Tutorial video"></video>
+  <nav aria-label="Video navigation">
+    <div><small id="number"></small><h2 id="title"></h2></div>
+    <button id="prev">Previous</button><button id="next">Next</button>
+  </nav>
+  <p id="info">Choose a step to jump to it. The recordings use demo devices and a simulated package transaction.</p>
+  <footer><a id="transcript">Transcript</a><a id="captions" download>Save captions</a><a id="movie" download>Save video</a><a href="https://github.com/ZaneRamseyGP/omarchy-settings/archive/refs/heads/gh-pages.zip">Offline ZIP</a>
+    <a href="https://github.com/ZaneRamseyGP/omarchy-settings">GitHub</a><span>English · Synthetic narration</span></footer>
+</section>
+<aside>
+  <input type="search" placeholder="Search all 83 steps" aria-label="Search all tutorial steps">
+  <div id="list"></div>
+</aside>
+</main>
+<script>
+// Inline chapter data lets the guide run from a local checkout without a server.
+const lessons = [
+  {"name": "01-getting-started", "title": "Setup and quick controls", "duration": "01:34", "steps": [
+    [0.0, "Build dependencies", "Start in an up-to-date Omarchy terminal. Copy the dependency command from the README and review the package list."],
+    [7.625, "Download and build", "Clone the project, enter its folder, and run the build script as your regular user."],
+    [13.542, "Try it locally", "Run the new binary before installing. This is the real app, so changing a setting here can affect your desktop."],
+    [20.75, "Install for your account", "Close the test window. Install to your local folder, then press Super and Space to find Omarchy Settings."],
+    [28.167, "Quick controls", "On Overview, the round icon toggles a control. The label beside it opens that control’s full settings."],
+    [35.375, "Focus mode", "Click the moon to silence notifications. The status below Focus changes to On. Click again when you want alerts back."],
+    [43.167, "Brightness and sound", "Drag Display to set brightness. Sound works the same way, and the speaker icon toggles mute."],
+    [50.0, "Connection warnings", "Switching off Wi-Fi could disconnect you. Read the warning, then press Escape to leave the connection alone."],
+    [56.708, "Ctrl + F", "Press Control F to browse all settings. Start typing to narrow the list, even if you don’t know the section name."],
+    [64.25, "Search by task", "Try the word natural to find touchpad scrolling. Use the arrow keys to choose the matching result."],
+    [70.875, "Enter", "Press Enter to jump to the setting. Check its current state before deciding whether to switch it."],
+    [76.792, "Ctrl + R", "After connecting hardware, refresh with Control R. Available controls depend on the devices your system detects."],
+    [84.417, "F1", "Press F1 for shortcuts. Escape closes this reference. You can move between sections with Control and the up or down arrow."]
+  ]},
+  {"name": "02-appearance", "title": "Layouts, themes and glass", "duration": "02:06", "steps": [
+    [0.0, "Appearance", "Open Appearance. The four layouts change Settings and its Store. The desktop theme lives in the gallery below."],
+    [7.833, "Editorial", "Choose Editorial for serif headings and text navigation. It takes effect immediately."],
+    [13.833, "Urban", "Urban fits more controls into the same space with a narrow sidebar and compact rows."],
+    [19.667, "Victorian", "Victorian brings in brass accents, framed panels and centered section headings. Try the layouts with or without glass."],
+    [27.417, "Theme preview", "Back in Everyday, select a theme thumbnail. Preview the colors across the window before choosing Apply theme."],
+    [34.25, "Ctrl + T", "Escape cancels the preview. Press Control T to expand the library, then use the filter or search by name."],
+    [42.375, "Find a light theme", "Search for Latte and select its card. Compare the light palette, then cancel to keep your current desktop."],
+    [49.125, "Ctrl + B", "Control B switches to wallpapers. These images come from your current theme and personal background collection."],
+    [55.875, "Preview a wallpaper", "Step through images with Control and the arrow keys. Apply keeps the selected wallpaper. Escape discards the preview."],
+    [63.792, "Ctrl + M", "Open Manage for background files, video options and theme maintenance. Review the action before installing from a URL."],
+    [72.333, "Ctrl + G", "Press Control G from Settings. Check Glass panels to see your changes throughout the window while you work."],
+    [79.167, "Choose a material", "Try Frosted to soften the background. Adjust blur and transparency separately, and drag the sample across light and dark areas."],
+    [87.542, "Finishes", "Finishes combine colors and reflections. Select Garnet to try a warm finish while keeping the same layout."],
+    [94.833, "Color", "Choose Accent, then pick a point in the spectrum or type a six-digit hex color. Surface and rim light have separate controls."],
+    [103.083, "Details", "Use Details for edge thickness, dispersion and shadow. On compatible systems, matching desktop blur can reload Hyprland."],
+    [111.625, "Keep or discard", "Apply saves your recipe. Reset followed by Apply restores the defaults. Press Escape to discard the entire preview."],
+    [119.875, "Back to Everyday", "We canceled this preview. The original layout and desktop are still in place."]
+  ]},
+  {"name": "03-desktop", "title": "Desktop and motion", "duration": "01:34", "steps": [
+    [0.0, "Bar and dock", "Open Bar and dock. The highlighted diagram marks the current edge. Selecting another diagram moves the bar."],
+    [7.333, "Clock format", "Open Clock format and compare the time examples. Use Escape to leave the current format unchanged."],
+    [14.375, "Dock behavior", "Choose when the dock appears. Check its position and background here, or open Shell plugins to manage widgets."],
+    [21.5, "Workspace layout", "In Windows, compare tiling, floating and scrolling. Your choice applies to empty workspaces."],
+    [28.0, "Corner preview", "Hover over Sharp and watch the corners in the previews. A click commits the change. Narrow windows use menus instead."],
+    [36.083, "Opacity", "Preview Glassy to see the wallpaper through a window. This changes desktop window opacity separately from the Settings layout."],
+    [44.167, "Motion profiles", "Choose Drift for sliding transitions, Quiet for short fades, or Liquid for fluid motion. Original restores the original transitions."],
+    [53.5, "Shared motion", "Read the sharing note. If Control Center is linked, switching profiles may reload Hyprland. Review the confirmation first."],
+    [61.792, "Reduce motion", "For less movement, open Accessibility and turn on Reduce motion. It takes priority over your chosen motion profile."],
+    [69.792, "Reading size", "Use Text size to make the desktop easier to read. Check the current size before selecting a replacement."],
+    [76.917, "Notifications", "In Notifications, Do not disturb is the same control as Focus on Overview. Below it you can review history and reminders."],
+    [85.25, "Edit appearance files", "The advanced appearance editor opens your local configuration. Review the file before saving. Cancel to leave it untouched."]
+  ]},
+  {"name": "04-hardware", "title": "Devices and connections", "duration": "01:38", "steps": [
+    [0.0, "Network", "Choose Network to join Wi-Fi or switch connections. Saved connections lets you reuse an existing profile."],
+    [7.625, "DNS provider", "Open DNS provider to see the available choices. Changing providers may interrupt connections, so cancel if you are unsure."],
+    [16.042, "Bluetooth and printers", "Pair a new device here. For paired headphones, check the connection switch. Printer queues and the default printer appear below."],
+    [23.667, "Displays", "Find the correct display by its connector and model. Each output has its own resolution, refresh rate, scale and rotation."],
+    [31.792, "Review a mode", "Display changes persist and have no automatic rollback. Check that your monitor supports the mode before confirming."],
+    [39.292, "Backlight", "Brightness adjusts the backlight on supported displays. Use Display controls for the native monitor panel."],
+    [46.042, "Sound output", "To route sound, start with the output device. Choosing headphones here sets the default destination."],
+    [52.625, "Select a device", "Review the list and select your device. If it is missing, connect it first and press Control R to refresh."],
+    [59.708, "Input levels", "Set microphone volume in the input section. Use the mute switch to silence the microphone without changing its level."],
+    [66.875, "Keyboard and mouse", "Key repeat rate controls how quickly letters repeat. Repeat delay controls how long you hold a key before repeating starts."],
+    [74.708, "Touchpad", "Scroll down for pointer sensitivity, natural scrolling and tap to click. Keep another pointing device ready before disabling a touchpad."],
+    [83.208, "Power and battery", "Use Stay awake during a presentation. Switch it off afterwards so normal idle behavior can resume."],
+    [89.625, "Power profiles", "Choose a power profile for your workload. Available modes depend on your hardware. Escape closes the list without a change."]
+  ]},
+  {"name": "05-store", "title": "The Omarchy Store", "duration": "01:57", "steps": [
+    [0.0, "Discover", "Open Store at the bottom of the sidebar. Discover brings together featured apps, plugin collections and themes."],
+    [7.875, "Ctrl + 1", "Press Control 1 for Apps. Filter by category, or choose a repository. The source label tells you where the package comes from."],
+    [16.5, "Ctrl + L", "Press Control L and search for VLC. Results come from the supported apps available in your package databases."],
+    [23.5, "App details", "Open the listing to check the description, version and package source. Choose Install to review the transaction."],
+    [30.75, "Transaction preview", "This terminal is a simulation. On your machine, review dependencies and download size. Type N at the confirmation prompt to cancel."],
+    [39.667, "Installed apps", "After the process ends, close the terminal. The Installed filter shows supported packages already on your computer."],
+    [47.167, "Removal", "Open an installed listing to find Remove. Review the proposed changes before proceeding. Some apps also offer an Open button."],
+    [55.333, "Ctrl + 2", "Press Control 2 for built-in plugins. These ship with Omarchy. Select a plugin to read what it does."],
+    [62.583, "Manage a plugin", "Manage opens the Omarchy plugin menu. Locally installed user plugins may also offer Update or Remove."],
+    [70.292, "Ctrl + 4", "Control 4 shows community plugins with verified snapshots. A check applies to a particular revision, and the latest code can differ."],
+    [79.0, "Inspect the source", "Read the listing and inspect the linked source before installing. Plugins run with your account’s permissions."],
+    [85.5, "Unverified listings", "Unverified is a separate community filter. If you cannot assess the code, skip installation and use the built-in collection."],
+    [93.25, "Ctrl + 3", "Press Control 3 for community themes. Search by name or browse the previews. The swatches are sampled from each screenshot."],
+    [101.458, "Add a theme", "Review the repository before choosing Add theme. Adding downloads the theme. Switch to Appearance to preview it before applying."],
+    [109.708, "Ctrl + 0", "Control zero returns to Discover. Click Settings in the upper left to return to the section you came from."]
+  ]},
+  {"name": "06-system", "title": "System tools and command line", "duration": "01:42", "steps": [
+    [0.0, "Default apps", "In Applications, choose the browser, terminal and text editor you want to use by default."],
+    [6.833, "Switch browser", "Choose from supported browsers already installed. If your preferred app is missing, check the Store first."],
+    [13.75, "Startup apps", "Open Startup apps to inspect the commands that run when you sign in. Save only changes you understand."],
+    [20.75, "Privacy and security", "Use Privacy and security for account controls, lock options and camera settings. The available controls depend on your hardware."],
+    [29.417, "Language and region", "Desktop language changes the interface. Regional formats control dates, numbers and units. You can adjust these independently."],
+    [38.583, "Time zones", "Choose Time zone for the system clock. A system authentication prompt may appear when you make a change."],
+    [45.208, "Storage", "Review disk usage in Storage. Select Create a system snapshot to read the prompt before making a snapshot."],
+    [52.458, "About and updates", "About and updates shows your system details. Use System monitor to check activity, or System updates for maintenance."],
+    [60.583, "More settings", "More settings lists additional Omarchy menus. Some actions open a native tool and depend on installed features."],
+    [67.958, "Direct launch", "From a terminal, list page identifiers, then open a section directly. This example takes you straight to Sound."],
+    [75.833, "Inspect settings", "Use show to read a page’s controls, values and choices. The glass command prints your saved glass recipe."],
+    [83.917, "Change one value", "Record the original value first. Set reflection to sixty-five, then read the recipe again to check the result."],
+    [91.625, "Update the build", "To update a source install, close Settings, pull the latest changes, rebuild and reinstall. Reopen the app to use the new version."]
+  ]}
+];
+const $ = s => document.querySelector(s);
+const video = $('video'), search = $('input'), list = $('#list');
+const online = location.protocol === 'https:' || location.protocol === 'http:';
+const library = 'https://github.com/ZaneRamseyGP/omarchy-settings/blob/main/docs/tutorials/';
+const two = n => String(n).padStart(2,'0');
+const clock = t => two(Math.floor(t/60))+':'+two(Math.floor(t%60));
+let lesson = -1;
+function play(index, start=0, autoplay=true) {
+  const entry = lessons[index];
+  if (!entry) return;
+  if (lesson !== index) {
+    lesson = index;
+    $('#title').textContent = entry.title;
+    $('#number').textContent = 'VIDEO '+two(index+1)+' / 06';
+    $('#prev').disabled = !index;
+    $('#next').disabled = index===lessons.length-1;
+    video.replaceChildren();
+    if (online) {
+      const captions = document.createElement('track');
+      captions.kind = 'captions';
+      captions.label = 'English';
+      captions.srclang = 'en';
+      captions.src = entry.name+'.vtt';
+      video.append(captions);
+    }
+    $('#transcript').href = library+entry.name+'.md';
+    $('#movie').href = video.src = entry.name+'.mp4';
+    $('#captions').href = entry.name+'.vtt';
+    video.setAttribute('aria-label',entry.title);
+    render();
+    if(!search.value)list.scrollTop=0;
+  }
+  if (online && location.hash !== '#'+entry.name)
+    history.replaceState(null, '', '#'+entry.name);
+  video.currentTime = start;
+  if (autoplay) video.play().catch(() => {});
+}
+function button(label, cls, action) {
+  const btn = document.createElement('button');
+  btn.textContent=label;
+  btn.className=cls;
+  btn.onclick=action;
+  list.append(btn);
+  return btn;
+}
+function render() {
+  list.replaceChildren();
+  const words=search.value.toLowerCase().trim().split(/\s+/);
+  lessons.forEach((entry,i)=>{
+    const showAll=words[0]==='';
+    const rows=entry.steps.filter(step=>words.every(word=>(entry.title+' '+step.slice(1).join(' ')).toLowerCase().includes(word)));
+    if (!rows.length) return;
+    const head=button(entry.title,'lesson',()=>play(i));
+    const badge=document.createElement('small');
+    badge.textContent=two(i+1);
+    head.prepend(badge);
+    const time=document.createElement('time');
+    time.textContent=entry.duration;
+    head.append(time);
+    head.setAttribute('aria-current',i===lesson);
+    if (showAll && i!==lesson) return;
+    for(const [sec,label] of rows) {
+      const btn=button(label,'step',()=>play(i,sec));
+      const stamp=document.createElement('time');
+      stamp.textContent=clock(sec);
+      btn.prepend(stamp);
+      if(i===lesson)btn.dataset.start=sec;
+    }
+  });
+  if (!list.childElementCount) list.textContent='No matching steps. Try “glass” or “DNS”.';
+  mark();
+}
+function mark(){
+  const step=lessons[lesson].steps.filter(row=>row[0]<=video.currentTime+.01).pop();
+  list.querySelectorAll('[data-start]').forEach(el=>el.setAttribute('aria-current',Number(el.dataset.start)===step?.[0]));
+}
+video.ontimeupdate=mark;
+video.onerror=()=>{
+  const link = document.createElement('a');
+  link.href = 'https://zaneramseygp.github.io/omarchy-settings/#'+lessons[lesson].name;
+  link.textContent = 'Open the online player';
+  $('#info').replaceChildren('Video unavailable. ',link,' or download the offline ZIP and open index.html in the extracted folder.');
+};
+$('#prev').onclick=()=>play(lesson-1);
+$('#next').onclick=()=>play(lesson+1);
+search.oninput=()=>{render();list.scrollTop=0};
+function openLesson() {
+  const index = lessons.findIndex(entry => '#'+entry.name === location.hash);
+  play(Math.max(0,index),0,false);
+}
+window.addEventListener('hashchange',openLesson);
+openLesson();
+</script>
+</html>
