@@ -48,8 +48,14 @@ Flickable {
         required property string title
         required property string scope
         property string category: ""
-        readonly property var list: discover.entries.filter(item =>
-            (scope==="all" || (scope==="omarchy") === (item.source==="omarchy")) && (!category || item.category===category))
+        // Discover can become visible before the previous directory clears.
+        // Only package entries belong on these shelves.
+        readonly property var list: discover.entries.filter(item => {
+            const arch = item.source==="extra" || item.source==="multilib"
+            const omarchy = item.source==="omarchy"
+            return (scope==="all" ? arch || omarchy : scope==="arch" ? arch : omarchy)
+                && (!category || item.category===category)
+        })
         property int start: 0
         onListChanged: if (start>=list.length) start = 0
         width: parent.width
